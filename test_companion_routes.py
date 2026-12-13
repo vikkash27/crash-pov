@@ -54,6 +54,21 @@ class CompanionRoutes(TestCase):
     def post(self, path, **fields):
         return routes.post(path, {"run_id": self.case.id, **fields}, self.engine)
 
+    def test_companion_pages_load_all_their_local_assets(self):
+        for path in ('/views','/leads','/recap','/zones','/replay'):
+            import re
+            page = self.get(path).decode('utf-8')
+            for asset in re.findall(r'(?:src|href)="(/[^"]+\.(?:css|js))"', page):
+                self.assertTrue(self.get(asset), asset)
+
+    def test_auto_review_post_is_scoped_and_read_only_in_manual_mode(self):
+        self.assertFalse(hasattr(self.case, "_auto_review"))
+        self.assertEqual(self.get("/api/state")["auto_review"]["state"], "disabled")
+        self.assertFalse(hasattr(self.case, "_auto_review"))
+        self.assertEqual(self.post("/api/auto-review")["auto_review"]["state"], "disabled")
+        self.scan.assert_not_called()
+        self.assertEqual(self.get("/api/state")["counts"]["confirmed"], 0)
+
     def test_preview_is_public_and_does_not_read_the_current_case(self):
         example = dict(sectors=[{"direction": "N", "photos": 2}], point="discard",
                        id="discard", shops=[self.shop], links=["discard"], running=True)

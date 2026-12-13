@@ -150,3 +150,10 @@ aside{border-radius:11px;border:1px solid var(--line);background:var(--card);pad
   #reviewLink{display:flex;width:100%;margin-top:10px}
   .viewer,#editor{scroll-margin-top:12px}
 }
+
+@media(max-width:640px){
+ header{height:auto;flex-wrap:wrap;gap:8px;padding-block:10px}
+ header .brand{width:100%}
+ header nav{height:auto;gap:4px 14px;flex-wrap:wrap}
+ header nav a{height:32px}
+}

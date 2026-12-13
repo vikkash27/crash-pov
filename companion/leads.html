@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Public witness leads · Sightline</title>
+<link rel="stylesheet" href="/zones.css">
+<link rel="stylesheet" href="/leads.css">
+<script defer src="/leads.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>Sightline
+  </div>
+  <nav aria-label="Sightline">
+    <a href="/">Review</a><a href="/zones">Coverage</a><a href="/leads" aria-current="page">Leads</a>
+  </nav>
+</header>
+<main>
+  <div class="titlebar">
+    <div><div class="kicker">Public sources</div><h1>Public witness leads</h1></div>
+    <a href="/zones">← Back to coverage</a>
+  </div>
+  <noscript>Enable JavaScript to prepare search links locally.</noscript>
+  <div class="planner">
+    <form id="planner" autocomplete="off" spellcheck="false">
+      <h2>Incident location</h2>
+      <p>Use public road names only. Leave out house numbers, people’s names, handles, plates and case IDs.</p>
+      <div class="fields">
+        <label>Road<input id="road" placeholder="Main Street" maxlength="60" required></label>
+        <label>Cross street <small>Optional</small><input id="cross" placeholder="Oak Avenue" maxlength="60"></label>
+        <label>City<input id="city" placeholder="Springfield" maxlength="48" required></label>
+        <label>State or territory<select id="state" required><option value="">Choose state</option></select></label>
+        <label>Incident date <small>Optional</small><input id="date" type="date" min="1900-01-01"></label>
+      </div>
+      <label class="confirm"><input id="confirm" type="checkbox" required> I’ve checked that these details are public and contain no personal information.</label>
+      <div class="actions">
+        <button class="primary" type="submit">Prepare links <span aria-hidden="true">→</span></button>
+        <button type="reset">Clear</button>
+      </div>
+    </form>
+    <section class="searches" aria-labelledby="searchTitle">
+      <h2 id="searchTitle" tabindex="-1">Search links</h2>
+      <p id="status" role="status">Links are prepared in this tab. Only opening a link shares its search terms with that site.</p>
+      <ul id="sources">
+        <li><h3>Local reporting</h3><p>Check local news for a crash report with a time and intersection.</p><a>Google News</a></li>
+        <li><h3>Agency appeals</h3><p>Look for a police or transport agency’s public call for witnesses.</p><a>Google · .gov</a></li>
+        <li><h3>Public video</h3><p>Look for original dashcam clips or local broadcasts.</p><a>YouTube</a></li>
+        <li><h3>Community posts</h3><p>Check public posts for firsthand descriptions of the incident.</p><a>Reddit</a></li>
+      </ul>
+      <p class="tip">Few results? Try removing the date or cross street. A post may appear days after the incident.</p>
+    </section>
+  </div>
+  <section class="checks" aria-labelledby="checksTitle">
+    <h2 id="checksTitle">Check a public post</h2>
+    <p>Review one lead at a time. Leave anything you can’t verify unchecked. Keep the source link and attribution, and avoid contacting people or downloading media.</p>
+    <div id="criteria">
+      <label><input type="checkbox" value="time"><span><strong>Incident time</strong>Does the event time match, separate from when the post went up?</span></label>
+      <label><input type="checkbox" value="location"><span><strong>Location</strong>Do signs, landmarks and the direction of travel match this road?</span></label>
+      <label><input type="checkbox" value="original source"><span><strong>Original source</strong>Can you trace the account or clip back to the original public post?</span></label>
+      <label><input type="checkbox" value="agency record"><span><strong>Agency record</strong>Does an independent agency notice describe the same incident?</span></label>
+    </div>
+    <div class="row"><p id="missing" role="status"></p><button type="button" id="restart">Reset checks</button></div>
+  </section>
+</main>
+</body>
+</html>

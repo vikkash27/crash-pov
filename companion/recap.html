@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Video briefing · Sightline</title>
+<link rel="stylesheet" href="/recap.css">
+<script defer src="/recap.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>Sightline
+  </a>
+  <nav aria-label="Sightline">
+    <a href="/">Review</a><a href="/zones">Coverage</a><a href="/views">Viewpoints</a><a href="/recap" aria-current="page">Briefing</a><a href="/replay">Replay</a>
+  </nav>
+</header>
+<main>
+  <div class="heading">
+    <div><div id="mode">Sightline</div><h1>Video briefing</h1></div>
+    <button id="save" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      Download video
+    </button>
+  </div>
+  <div id="notice" role="status">Checking the active search…</div>
+  <div id="fallback" hidden><a href="/">Open Review</a> · <a href="/recap">Load current briefing</a></div>
+  <section id="player" hidden aria-label="Silent video briefing">
+    <div class="film">
+      <canvas width="1280" height="720" aria-describedby="caption"></canvas>
+      <div class="controls">
+        <button id="play">Pause</button>
+        <button id="restart" aria-label="Restart briefing" title="Restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.5 7"/></svg>
+        </button>
+        <input type="range" min="0" step="0.01" value="0" aria-label="Playback position in seconds" id="seek">
+        <span id="time"></span>
+      </div>
+    </div>
+    <aside>
+      <h2>Chapters</h2>
+      <div id="chapters"></div>
+      <p id="caption"></p>
+      <p id="support"></p>
+    </aside>
+  </section>
+  <p id="limit" hidden>Public photographs can help identify equipment. They cannot establish whether it worked, what it saw or whether recordings exist.</p>
+</main>
+</body>
+</html>

@@ -145,3 +145,10 @@ details{border-top:1px solid var(--line);padding:15px 0;font-size:14px}
 #policyList>div{margin-top:14px}
 #agency #stateNote{font-size:13px}
 @media(max-width:770px){#agency{grid-template-columns:1fr}}
+
+@media(max-width:640px){
+ header{height:auto;flex-wrap:wrap;gap:8px;padding-block:10px}
+ header .brand{width:100%}
+ header nav{height:auto;gap:4px 14px;flex-wrap:wrap}
+ header nav a{height:32px}
+}

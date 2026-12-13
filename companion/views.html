@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Viewpoints · Sightline</title>
+<link rel="stylesheet" href="/views.css">
+<script defer src="/views.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>Sightline
+  </div>
+  <nav aria-label="Sightline">
+    <a href="/">Review</a><a href="/zones">Coverage</a><a aria-current="page" href="/views">Viewpoints</a><a href="/replay">Replay</a>
+  </nav>
+</header>
+<main>
+  <div class="row title">
+    <div><div id="state" class="kicker">Location review</div><h1>Viewpoints</h1></div>
+    <div class="actions">
+      <button id="compare" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H3v16h6zM15 4h6v16h-6z"/></svg>
+        <span>Compare photos</span>
+      </button>
+      <button id="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.8 8"/></svg>Refresh
+      </button>
+    </div>
+  </div>
+  <section id="empty">
+    <svg viewBox="0 0 134 134" aria-hidden="true"><circle cx="67" cy="67" r="63"/><circle cx="67" cy="67" r="43"/><circle cx="67" cy="67" r="23"/><path d="M67 2v130M2 67h130"/><circle cx="67" cy="67" r="6" fill="#ff692f" stroke="none"/></svg>
+    <h2 id="emptyTitle" role="status">Checking the current search…</h2>
+    <p id="emptyBody"></p>
+    <div class="actions" id="fallback" hidden><a href="/" class="inspect">Open Review →</a><a href="/zones">Explore Coverage</a></div>
+  </section>
+  <div id="workspace" hidden>
+    <div class="stage">
+      <section id="plotPanel" aria-labelledby="plotHeading">
+        <div class="row"><h2 id="plotHeading">Photo positions</h2><span id="count"></span></div>
+        <div id="plot"></div>
+        <div id="legend"><span><i></i>Crash point</span><span><i></i>Photo</span><span><i></i>Selected</span></div>
+        <p id="plotHelp"></p>
+      </section>
+      <section id="viewer" aria-label="Photo viewer">
+        <div class="row controls">
+          <span id="current" role="status"></span>
+          <div class="actions"><button id="prev" aria-label="Previous photo">←</button><button id="next" aria-label="Next photo">→</button></div>
+        </div>
+        <div id="photos"></div>
+      </section>
+    </div>
+    <section id="gallery" aria-label="All photos"></section>
+    <p id="note">Points show where photos were taken. A short arrow shows the reported heading when available. Neither establishes where a camera is mounted or what it recorded.</p>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,45 @@
+#orientation:not(:empty){container-type:inline-size;margin:14px 0}
+#orientation .sv-picker{padding:16px;border:1px solid var(--line);background:var(--card);border-radius:10px}
+#orientation .sv-head,#orientation .sv-layout,#orientation .sv-options fieldset div,#orientation a{display:flex;align-items:center}
+#orientation .sv-head{justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+#orientation .sv-head strong{font-size:16px;font-weight:550;letter-spacing:-.02em}
+#orientation .sv-date{font:12px var(--mono);color:var(--muted)}
+#orientation .sv-layout{gap:clamp(14px,5cqi,36px)}
+#orientation fieldset{margin:0;border:0;padding:0;min-width:0}
+#orientation .sv-dial{width:182px;aspect-ratio:1;flex:none;position:relative;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
+#orientation .sv-dial svg{position:absolute;inset:25%;width:50%;height:50%;color:var(--ink);pointer-events:none}
+#orientation label{display:block;position:relative;cursor:pointer}
+#orientation label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#orientation label span{display:grid;place-items:center;min-height:36px;border-radius:5px;font-size:13px}
+#orientation .sv-dial label{position:absolute;left:50%;top:50%;width:40px;transform:translate(-50%,-50%) rotate(var(--angle)) translateY(-69px) rotate(calc(-1 * var(--angle)))}
+#orientation .sv-dial label span{font:550 13px var(--mono);height:40px;border-radius:50%}
+#orientation .sv-dial label:nth-of-type(1){--angle:0deg}
+#orientation .sv-dial label:nth-of-type(2){--angle:45deg}
+#orientation .sv-dial label:nth-of-type(3){--angle:90deg}
+#orientation .sv-dial label:nth-of-type(4){--angle:135deg}
+#orientation .sv-dial label:nth-of-type(5){--angle:180deg}
+#orientation .sv-dial label:nth-of-type(6){--angle:225deg}
+#orientation .sv-dial label:nth-of-type(7){--angle:270deg}
+#orientation .sv-dial label:nth-of-type(8){--angle:315deg}
+#orientation .sv-options{flex:1;min-width:0}
+#orientation output{display:block;font:550 15px/1.35 var(--mono);color:var(--forest)}
+#orientation .sv-options fieldset{margin-top:10px}
+#orientation .sv-options fieldset div{border-radius:7px;background:#eaeae3;padding:3px;gap:3px}
+#orientation .sv-options legend{font-size:12px;padding:0 0 3px;color:var(--muted)}
+#orientation .sv-options label{flex:1}
+#orientation label:hover span{background:#dedfd6}
+#orientation input:checked+span{color:white;background:var(--ink)}
+#orientation input:focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
+#orientation #sv-disclosure{font-size:13px;line-height:1.4;margin:15px 0 12px}
+#orientation a{background:var(--forest);color:white;min-height:42px;font-size:14px;font-weight:550;text-decoration:none;justify-content:center;gap:9px;padding:8px 10px;border-radius:6px}
+#orientation a:hover{background:#0e5139;text-decoration:underline}
+#orientation a span{font-size:17px}
+@container (max-width:399px){
+  #orientation .sv-layout{flex-direction:column}
+  #orientation .sv-options{width:100%}
+  #orientation output{text-align:center}
+  #orientation .sv-options label span{min-height:40px}
+}
+@media(forced-colors:active){
+  #orientation input:checked+span{box-shadow:none;outline:2px solid Highlight;text-decoration:underline}
+}

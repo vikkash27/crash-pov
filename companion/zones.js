@@ -204,6 +204,7 @@ function renderContext(){
   }
 }
 function blank(text,busy=false){
+  window.renderOrientation('',null,'');
   data=null;
   $('dashboard').hidden=true;
   $('intro').hidden=false;
@@ -221,6 +222,7 @@ function render(next){
   if(!Array.isArray(next.sectors)||next.sectors.length!==8||!next.status||!next.unplaced)throw Error('Invalid response.');
   const changed=!data||next.id!==data.id||Boolean(next.example)!==Boolean(data.example);
   if(changed){
+    window.renderOrientation('',null,'');
     loadAgencies(next);
     $('streetresult').replaceChildren();
     $('mapillaryresult').replaceChildren();
@@ -324,13 +326,14 @@ async function orientation(service) {
   const btn=$(service+'check'), out=$(service+'result'), id=data?.id;
   if (!id || data.example || btn.disabled) return;
   btn.disabled=true;
+  if(isGoogle)window.renderOrientation('',null,'');
   out.textContent='Checking…';
   try {
     const res=await requestTool(isGoogle?'street-view':'mapillary');
     if(isGoogle){
       const messages={disabled:'No server key configured.',denied:'Google denied access. Check Street View Static API.',
         unavailable:'Google Street View is unavailable.',empty:'No outdoor panorama returned within 50 m.'};
-      if(res.status==='available')out.replaceChildren(external('Google Maps · Open panorama'+(res.date?' · '+res.date:''),res.url));
+      if(res.status==='available'){out.replaceChildren();window.renderOrientation(data.point,res,id);}
       else out.textContent=messages[res.status]||'Unable to check coverage.';
     } else {
       out.replaceChildren();

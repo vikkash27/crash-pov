@@ -4,6 +4,7 @@ import mimetypes
 from pathlib import Path
 
 import agencies
+import auto_review
 import context_links
 import mapillary_views
 import open_business
@@ -13,6 +14,10 @@ import zones
 
 BASE = Path(__file__).resolve().parent
 ASSETS = {
+    **{"/" + name + ext: "companion/" + name + (ext or ".html")
+       for name in ("views", "leads", "recap") for ext in ("", ".js", ".css")},
+    "/orientation.js": "companion/orientation.js",
+    "/orientation.css": "companion/orientation.css",
     "/zones": "companion/zones.html",
     "/zones.js": "companion/zones.js",
     "/zones.css": "companion/zones.css",
@@ -21,7 +26,7 @@ ASSETS = {
     **{"/replay/" + name: "replay/" + name for name in (
         "scene.js", "parse.js", "player.js", "style.css")},
 }
-POSTS = {"/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
+POSTS = {"/api/auto-review", "/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
 
 
 def coverage(case):
@@ -56,6 +61,15 @@ def get(handler, path, engine):
         html = (BASE / "static/index.html").read_text(encoding="utf-8")
         hook = '<script defer src="/review-tools.js"></script>'
         handler.send(html.replace('</head>', hook + '</head>', 1), "text/html; charset=utf-8")
+    elif path == "/api/state":
+        case = engine.current()
+        with case.lock:
+            state = case.snapshot()
+            detail = auto_review.status(case)
+            if detail["state"] == "waiting" and not hasattr(case, "_auto_review"):
+                detail["state"] = "idle"
+            state["auto_review"] = detail
+        handler.send(state)
     elif path == "/api/agencies":
         state = engine.current().snapshot()
         handler.send(dict(agencies.options(state), id=state["id"]))
@@ -105,7 +119,10 @@ def post(path, body, engine):
     case = engine.current(body.get("run_id") or "")
     if case.mode != "live" or case.cancel.is_set():
         raise ValueError("Start a live search before using this tool.")
-    if path == "/api/shops":
+    if path == "/api/auto-review":
+        auto_review.start(case)
+        result = {"auto_review": auto_review.status(case)}
+    elif path == "/api/shops":
         result = _lookup_shops(case)
     elif path == "/api/street-view":
         result = street_availability.check(case.lat, case.lng)
