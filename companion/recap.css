@@ -53,3 +53,5 @@ p{font-size:14px;color:#565c53;margin-top:16px}
   .controls{padding:3px 8px;gap:3px}
 }
 #chapters small{display:block;font-weight:400;font-size:13px;margin-top:2px;color:#565c53}
+
+@media(max-width:360px){nav{gap:10px}}

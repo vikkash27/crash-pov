@@ -97,14 +97,22 @@ def _address(place):
 
 
 def _url(value):
+    if not isinstance(value, str) or re.search(r"[\s\x00-\x1f\x7f\\]", value):
+        return ""
     try:
-        parts = urlsplit(value or "")
-        if (parts.scheme in ("http", "https") and "." in (parts.hostname or "")
-                and not parts.username and not re.search(r"\s", value)):
-            return value
+        parts = urlsplit(value)
+        # Even an empty username can introduce a password. Reading .port also
+        # validates the port number, which urlsplit otherwise leaves unchecked.
+        if (parts.scheme not in ("http", "https") or parts.username is not None
+                or parts.password is not None or parts.netloc.endswith(":") or parts.port == 0):
+            return ""
+        host = (parts.hostname or "").encode("idna").decode("ascii")
     except ValueError:
-        pass
-    return ""
+        return ""
+    if "." not in host or not all(re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?", label)
+                                  for label in host.split(".")):
+        return ""
+    return value
 
 
 def _candidate(place):

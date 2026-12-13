@@ -23,6 +23,7 @@
     #progress[data-detail] .tag{font-size:0;gap:4px}
     #progress[data-detail] .tag::after{content:attr(data-detail);font-size:12px}
     @media(max-width:1080px){main>nav{height:auto;min-height:62px;flex-wrap:wrap}main>nav .status{flex-wrap:wrap;margin:5px 0}}
+    @media(max-width:360px){header .brand span{display:none}header{grid-template-columns:minmax(0,1fr) auto}#search{min-width:0}}
     .case-links a:hover{text-decoration:underline}
     #overlay #detailPass{background:#171916ed;border:1px solid #ffffff30;font-weight:500}
     #overlay #detailPass:hover{background:#383b36}

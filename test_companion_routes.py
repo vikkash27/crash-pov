@@ -61,6 +61,28 @@ class CompanionRoutes(TestCase):
             for asset in re.findall(r'(?:src|href)="(/[^"]+\.(?:css|js))"', page):
                 self.assertTrue(self.get(asset), asset)
 
+    def test_business_check_flags_without_duplicating_contacts_in_payload(self):
+        self.case.biz.append(self.google.copy())
+        checks = self.get("/api/state")["checks"]
+        self.assertEqual(checks["business"]["duplicate_groups"], [[0, 1]])
+        self.assertNotIn(self.google["address"], json.dumps(checks))
+        self.assertNotIn(self.google["phone"], json.dumps(checks))
+        self.assertEqual(len(self.case.biz), 2)
+
+    def test_optional_visual_opinion_needs_consent_and_cannot_approve(self):
+        with patch("visual_check.check") as check, patch("visual_check.enabled", return_value=True):
+            check.return_value = {"verdict":"unclear","feature":"unknown","model":"test"}
+            self.assertEqual(self.get("/api/state")["checks"]["remaining"], 3)
+            for consent in (None, "true", 1, False):
+                with self.assertRaises(ValueError):
+                    self.post("/api/visual-check", consent=consent)
+            check.assert_not_called()
+            res = self.post("/api/visual-check", consent=True, frame_id="f", detection_id="d",
+                            notes="discard", address="discard", image="discard")
+            check.assert_called_once_with(self.case, "f", "d")
+            self.assertEqual(res["verdict"], "unclear")
+            self.assertEqual(self.case.snapshot()["counts"]["confirmed"], 0)
+
     def test_auto_review_post_is_scoped_and_read_only_in_manual_mode(self):
         self.assertFalse(hasattr(self.case, "_auto_review"))
         self.assertEqual(self.get("/api/state")["auto_review"]["state"], "disabled")

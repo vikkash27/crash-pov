@@ -32,6 +32,35 @@ class LookupTests(unittest.TestCase):
                 addresses.lookup(*pair)
         get.assert_not_called()
 
+    def test_city_spelling_comes_from_same_feature_without_an_extra_service(self, get):
+        get.return_value = response(dict(features=[
+            feature(Post_City='BOS', Inc_Muni='BOSTON', Census_Plc=None),
+            feature(Post_City='BOS', Inc_Muni='Boston', Census_Plc='BOSTON', AddNo_Full='14')]))
+        rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertTrue(row['address'].endswith(', Boston, MA 02110'))
+            self.assertEqual(row['postal_city_original'], 'BOS')
+            self.assertEqual(row['city_source'], 'NAD Inc_Muni')
+            self.assertIn('Inc_Muni', row['source_url'])
+        get.assert_called_once()
+        params = get.call_args.kwargs['params']
+        self.assertEqual(params['distance'], 100)
+        self.assertIn('Inc_Muni', params['outFields'])
+
+    def test_city_conflicts_and_missing_fields_preserve_original(self, get):
+        for postal, municipality, census in [
+                ('BOS', None, 'Boston'), ('BOS', 'Boston', 'Cambridge'),
+                ('BOS', 'Cambridge', None), ('BOS', 'Boston District', None),
+                ('BOS', 'Boston123', None), ('Ely', 'Elyria', None),
+                ('Boston', 'Bostonville', None), ('BOS', 'Unincorporated', None)]:
+            get.return_value = response(dict(features=[
+                feature(Post_City=postal, Inc_Muni=municipality, Census_Plc=census)]))
+            row, = addresses.lookup(LAT, LNG)
+            self.assertIn(', ' + postal.title() + ', MA', row['address'])
+            self.assertNotIn('postal_city_original', row)
+            self.assertNotIn('city_source', row)
+
     def test_paging_order_dedupe_and_unit_privacy(self, get):
         far = feature(LAT + .0005, StNam_Full='North Oak Street', Zip_Code='02110-1234', Unit='APT 6')
         near = feature(LAT + .0001, StNam_Full='North Oak St.', OBJECTID=21, Unit='APT 7')

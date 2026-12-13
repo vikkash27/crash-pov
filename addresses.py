@@ -118,11 +118,25 @@ def _get(url, params, timeout=(2.5, 5.5)):
     return response
 
 
+def _municipality_hint(record):
+    """Only use a longer spelling actually present in this NAD record."""
+    postal = _clean(record.get('Post_City'))
+    municipality = _clean(record.get('Inc_Muni'))
+    census = _clean(record.get('Census_Plc'))
+    if (re.fullmatch(r'[A-Z]{3}', postal)
+            and re.fullmatch(r'[a-zA-Z]{5,}', municipality)
+            and municipality.upper().startswith(postal)
+            and (not census or census.casefold() == municipality.casefold())):
+        return municipality
+    return ''
+
+
 def _arcgis(origin, url):
     lat, lng = origin
     if url == _NAD:
         source = 'US DOT National Address Database'
-        fields = 'OBJECTID,AddNo_Full,StNam_Full,Post_City,State,Zip_Code,Lifecycle'
+        fields = ('OBJECTID,AddNo_Full,StNam_Full,Post_City,Inc_Muni,Census_Plc,'
+                  'State,Zip_Code,Lifecycle')
     else:
         source = 'LA County CAMS'
         fields = 'OBJECTID,NumPrefix,NumberSuffix,FullName,PostComm1,ZipCode'
@@ -140,10 +154,12 @@ def _arcgis(origin, url):
             a, g = item.get('attributes'), item.get('geometry')
             if not isinstance(a, dict) or not isinstance(g, dict):
                 continue
+            municipality = ''
             if url == _NAD:
                 if _clean(a.get('Lifecycle')).lower() in ('potential', 'retired', 'proposed'):
                     continue
-                parts = (a.get('AddNo_Full'), a.get('StNam_Full'), a.get('Post_City'),
+                municipality = _municipality_hint(a)
+                parts = (a.get('AddNo_Full'), a.get('StNam_Full'), municipality or a.get('Post_City'),
                          a.get('State'), a.get('Zip_Code'))
             else:
                 number = _clean(a.get('NumberSuffix'))
@@ -154,7 +170,10 @@ def _arcgis(origin, url):
             if _clean(a.get('OBJECTID')).isdigit():
                 link = url + '?' + urlencode(dict(objectIds=a['OBJECTID'], outFields=fields,
                                                    outSR=4326, returnGeometry='true', f='pjson'))
-            yield _candidate(origin, g.get('y'), g.get('x'), parts, source, link)
+            row = _candidate(origin, g.get('y'), g.get('x'), parts, source, link)
+            if row and municipality:
+                row.update(postal_city_original=_clean(a['Post_City']), city_source='NAD Inc_Muni')
+            yield row
         if not data.get('exceededTransferLimit'):
             return
     raise _LimitReached(source)

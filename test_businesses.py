@@ -110,6 +110,26 @@ class BusinessesTest(unittest.TestCase):
         self.assertIs(complete["complete"], True)
         self.assertEqual(complete["phone"], phone)
 
+    def test_reject_credentials_even_with_empty_user_across_all_links(self):
+        for url in ("https://:secret@example.org/", "https://@example.org/",
+                    "https://user@example.org/", "https://user:secret@example.org/"):
+            with self.subTest(url=url):
+                row, = self.search(listing(websiteUri=url, googleMapsUri=url,
+                                            attributions=[{"provider": "Source", "providerUri": url}]))
+                self.assertEqual((row["website"], row["source_url"], row["complete"]), ("", "", False))
+                self.assertEqual(row["attributions"], [{"provider": "Source", "providerUri": ""}])
+
+    def test_malformed_links_omitted_and_valid_links_preserved(self):
+        for url in ("https://example.org:bad", "https://example.org:65536", "https://example.org:",
+                    "https://bad..org", "https://example.org\\path", "https://example.org/\x00",
+                    "https://example.org\n", "https://ex%40ample.org/", "https://[broken", 123):
+            with self.subTest(url=url):
+                row, = self.search(listing(websiteUri=url))
+                self.assertEqual(row["website"], "")
+                self.assertIs(row["complete"], False)
+        valid = "https://shop.example.org:8443/@branch?lang=en#hours"
+        self.assertEqual(self.search(listing(websiteUri=valid))[0]["website"], valid)
+
     def test_failures_distinct_from_no_hits(self):
         self.nearby.side_effect = RuntimeError("Places HTTP 403")
         with self.assertRaises(RuntimeError):

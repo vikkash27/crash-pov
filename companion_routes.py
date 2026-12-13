@@ -5,12 +5,14 @@ from pathlib import Path
 
 import agencies
 import auto_review
+import business_audit
 import context_links
 import mapillary_views
 import open_business
 import street_availability
 import web_sources
 import zones
+import visual_check
 
 BASE = Path(__file__).resolve().parent
 ASSETS = {
@@ -21,12 +23,13 @@ ASSETS = {
     "/zones": "companion/zones.html",
     "/zones.js": "companion/zones.js",
     "/zones.css": "companion/zones.css",
+    "/checks.js": "companion/checks.js",
     "/review-tools.js": "companion/review-tools.js",
     "/replay": "replay/index.html",
     **{"/replay/" + name: "replay/" + name for name in (
         "scene.js", "parse.js", "player.js", "style.css")},
 }
-POSTS = {"/api/auto-review", "/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
+POSTS = {"/api/visual-check", "/api/auto-review", "/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
 
 
 def coverage(case):
@@ -60,6 +63,7 @@ def get(handler, path, engine):
         # Keep the team's standalone UI files independent of these optional tools.
         html = (BASE / "static/index.html").read_text(encoding="utf-8")
         hook = '<script defer src="/review-tools.js"></script>'
+        hook += '<script defer src="/checks.js"></script>'
         handler.send(html.replace('</head>', hook + '</head>', 1), "text/html; charset=utf-8")
     elif path == "/api/state":
         case = engine.current()
@@ -69,6 +73,9 @@ def get(handler, path, engine):
             if detail["state"] == "waiting" and not hasattr(case, "_auto_review"):
                 detail["state"] = "idle"
             state["auto_review"] = detail
+            if case.mode == "live":
+                # No pending checks leave the server until a user chooses the proposed crops.
+                state["checks"] = _checks(case)
         handler.send(state)
     elif path == "/api/agencies":
         state = engine.current().snapshot()
@@ -81,6 +88,28 @@ def get(handler, path, engine):
     else:
         return False
     return True
+
+
+def _checks(case):
+    """Snapshot local cues and completed visual opinions for the final review."""
+    attempts = getattr(case, "_visual_attempts", {})
+    hints = getattr(case, "_second_look_hints", {})
+    eligible, opinions = [], {}
+    for fid, frame in case.frames.items():
+        for mark in frame["detections"]:
+            mid = mark["id"]
+            try:
+                _, (x, y, right, bottom) = visual_check._proposal(case, fid, mid)
+            except ValueError:
+                continue
+            if attempts.get(mid):
+                opinions[mid] = attempts[mid].copy()
+            elif (mid not in attempts and 8 <= right-x <= frame["width"]/4
+                  and 8 <= bottom-y <= frame["height"]/4):
+                eligible.append(mid)
+    return dict(available=visual_check.enabled(), remaining=max(0, 3-len(attempts)),
+                eligible=eligible, opinions=opinions, business=business_audit.summary(case.biz),
+                numbers={fid: [h["address"] for h in rows] for fid, rows in hints.items() if rows})
 
 
 def _lookup_shops(case):
@@ -119,7 +148,11 @@ def post(path, body, engine):
     case = engine.current(body.get("run_id") or "")
     if case.mode != "live" or case.cancel.is_set():
         raise ValueError("Start a live search before using this tool.")
-    if path == "/api/auto-review":
+    if path == "/api/visual-check":
+        if body.get("consent") is not True:
+            raise ValueError("Review the public crop before requesting a visual check.")
+        result = visual_check.check(case, body.get("frame_id"), body.get("detection_id"))
+    elif path == "/api/auto-review":
         auto_review.start(case)
         result = {"auto_review": auto_review.status(case)}
     elif path == "/api/shops":
