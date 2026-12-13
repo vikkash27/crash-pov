@@ -9,12 +9,27 @@
 
   window.createReplayLocation=hooks=>{
     const runs=new URLSearchParams(location.search).getAll('run');
+    const mission=!runs.length && new URLSearchParams(location.search).get('example')==='mission';
+    const samplePoint=mission?{lat:37.765062,lng:-122.419694}:demoPoint;
+    const label=mission?'16th & Mission, San Francisco':'Manhattan demo';
     const scene=$('scene');
-    const notice=$('providerNotice').textContent;
+    const external=document.createElement('button');
+    external.type='button';
+    external.hidden=true;
+    external.textContent='Nearby Street View ↗';
+    external.title='Open the search point in Google Maps. The panorama location may differ.';
+    external.className='external-pano';
+    $('providerNotice').after(external);
+    let googleUnavailable=false;
     let run=runs[0], point, demo=false, configured=false, stale=false, timer, checking;
     let sequence=0, loading=false, surface, mode='', observer, match, model, reason='';
     let offline=false, suspended=false;
     const linked=()=>!!point && !stale && !suspended;
+    external.onclick=()=>{
+      if(!linked() || loading || (surface && mode!=='globe'))return;
+      const url=nearbyStreetURL(point,point);
+      if(url)window.open(url,'_blank','noopener,noreferrer');
+    };
     const ready=()=>!!match && !!surface && mode==='city';
     function renderUI(){
       const loaded=!!surface;
@@ -22,14 +37,21 @@
       const matched=ready();
       $('mapPrompt').hidden=loaded;
       $('mapBar').hidden=!loaded;
-      $('mapKind').textContent=demo?'Manhattan demo':'Case location';
-      $('loadOffline').hidden=!demo || stale || loading;
-      $('loadOffline').disabled=!linked() || !demo || loading;
-      $('loadMap').classList.toggle('primary',!demo);
+      document.querySelector('.titlebar h1').textContent=mode==='globe'?'Explore camera angles':'Junction replay';
+      $('mapKind').textContent=demo?label:'Case location';
+      $('loadOffline').hidden=mission || !demo || stale || loading;
+      $('loadOffline').disabled=mission || !linked() || !demo || loading;
+      $('loadMap').classList.toggle('primary',mission||!demo);
       $('loadMap').disabled=!linked() || loading;
       $('loadGoogle').disabled=!linked() || loading || !configured;
       $('loadGoogle').title=configured?'':'A Google Maps browser key is required.';
-      $('loadMap').hidden=$('loadGoogle').hidden=stale || loading;
+      $('loadMap').hidden=stale || loading;
+      $('loadGoogle').hidden=!configured || googleUnavailable || stale || loading;
+      // Some Maps versions draw a referrer error without dispatching gmp-error.
+      // Always offer the independent link without relying on provider events.
+      if(mode==='globe')$('changeMap').before(external);
+      else $('providerNotice').after(external);
+      external.hidden=!linked() || loading || mapped;
       $('cancelMap').hidden=!loading;
       $('providerNotice').hidden=stale;
       $('returnReview').hidden=!stale;
@@ -46,7 +68,7 @@
       if(loaded) $('mapStatus').textContent=mapped
         ? matched?'Mapped junction · '+Math.round(match.offset)+' m from '+(demo?'demo':'search')+' point. Drag to pan. Right-drag to rotate.':
           'No matching junction within 35 m for these headings and speeds. Check the approaches or inspect the map without paths.'
-        :(demo?'Manhattan demo · ':'')+'Google 3D reference only. Close this view to return to the simulation.';
+        :(demo?label+' · ':'')+'Google location reference · Estimated viewpoints only.';
       reason=loading?'Loading the selected map…':stale?'Open the current search to continue.':
         mapped && !matched?'A matching road junction is required for playback.':
         mode==='globe'?'The reference view has no simulated paths.':'Load the 3D map to review the paths.';
@@ -79,12 +101,13 @@
       renderUI();
     }
     function prompt(message){
-      $('mapTitle').textContent=demo?'Fifth Avenue & West 34th Street':'Replay this location in 3D';
+      $('mapTitle').textContent=mission?label:demo?'Fifth Avenue & West 34th Street':'Replay this location in 3D';
       $('mapMessage').textContent=message || (demo?'Explore a sample crossing on mapped streets.':'Check both approaches against roads near the search point.');
       $('loadMap').textContent=demo?'Online map':'Load 3D map';
-      $('providerNotice').textContent=demo?'The offline demo uses bundled map data. Online maps use OpenFreeMap. Google 3D shares this demo location with Google.':notice;
-      $('loadGoogle').textContent='Google 3D reference';
-      $('contextStatus').textContent=demo?'Public demonstration in Manhattan, New York. Start a live search in Review to use your own junction.':
+      $('providerNotice').textContent=(demo && !mission?'The offline demo stays local. ':'')+
+        'The online map shares this area with OpenFreeMap. Google views share the location with Google.';
+      $('loadGoogle').textContent='Google 3D · Camera preview';
+      $('contextStatus').textContent=mission?'Public example at 16th and Mission. Your current search is unchanged.':demo?'Public demonstration in Manhattan, New York. Start a live search in Review to use your own junction.':
         'Inspect street photos and mapped viewpoints for this search.';
       renderUI();
     }
@@ -100,9 +123,9 @@
           stop('The search changed');
           return false;
         }
-        const sample=data.point===null;
+        const sample=mission || data.point===null;
         if(!sample && !validPoint(data.point))throw Error();
-        const next=sample?demoPoint:data.point;
+        const next=sample?samplePoint:data.point;
         if(point && (sample!==demo || point.lat!==next.lat || point.lng!==next.lng)){
           stop('The search location changed');
           return false;
@@ -113,7 +136,7 @@
         point=next;
         demo=sample;
         if(first){
-          if(demo)hooks.demo();
+          if(demo)hooks.demo(mission);
           else{
             $('contextCity').href='/views?run='+run+'#openCity';
             $('contextStreet').href='/immersive?run='+run;
@@ -166,8 +189,13 @@
         if(match)city.show(match);
       });
     }
+    function googleFailed(){
+      googleUnavailable=true;
+      clear();
+      prompt('Google 3D is unavailable here. Try the map or open nearby Street View in a new tab.');
+    }
     async function load(kind){
-      if(!linked() || loading || surface || (kind==='globe'&&!configured) || (kind==='offline'&&!demo))return;
+      if(!linked() || loading || surface || (kind==='globe'&&!configured) || (kind==='offline'&&(!demo||mission)))return;
       const ticket=++sequence;
       const active=()=>linked() && ticket===sequence;
       loading=true;
@@ -181,7 +209,7 @@
       offline=kind==='offline';
       $('mapMessage').textContent=kind==='globe'?'Loading Google 3D…':offline?'Loading the bundled map…':'Loading roads and buildings…';
       try{
-        const result=kind==='globe'?await window.createReplayGlobe(host,point,active):
+        const result=kind==='globe'?await window.createReplayGlobe(host,point,active,googleFailed):
           await window.createReplayCity(host,point,{offline});
         if(!active() || !await check() || !active()){
           result.remove();
@@ -196,9 +224,9 @@
         }else renderUI();
       }catch(error){
         if(!active())return;
+        if(kind==='globe')return googleFailed();
         clear();
-        prompt(kind==='globe'?'Google 3D could not load. Check Maps access and WebGL support.':
-          kind==='offline'?'The bundled map could not load. Check the local files and WebGL support.':
+        prompt(kind==='offline'?'The bundled map could not load. Check the local files and WebGL support.':
           'Map unavailable. Check your connection and WebGL support, then try again.');
       }
     }

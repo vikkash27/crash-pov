@@ -195,9 +195,9 @@
       else draw();
     },
     pick(){pause();selectView('overhead')},
-    demo(){
+    demo(mission){
       if(edited)return;
-      $('description').value='Driver A traveled south at 25 mph. Driver B traveled east at 18 mph.';
+      $('description').value=mission?'Driver A traveled north at 22 mph. Driver B traveled east at 18 mph.':'Driver A traveled south at 25 mph. Driver B traveled east at 18 mph.';
       apply();
     },
     reset(){

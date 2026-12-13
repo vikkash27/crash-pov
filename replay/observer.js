@@ -39,7 +39,8 @@
         <span>−5 to 0 s · 0.25 s intervals</span>
       </div>
       <p class="ob-note">“Clear” means the line to a simulated car crosses no mapped building footprint in 2D.
-      Maps can omit buildings. This ignores height and field of view and cannot confirm a camera or recording.</p>`;
+      Maps can omit buildings. This ignores height and field of view and cannot confirm a camera or recording.</p>
+      <p class="ob-note ob-sharing" hidden>Street View opens the chosen spot in Google Maps. The nearest panorama may be in a different position.</p>`;
     container.append(panel);
     const button = panel.querySelector('.ob-pick');
     const message = panel.querySelector('.ob-message');
@@ -52,6 +53,7 @@
     function summary() {
       button.disabled = points.length === 3;
       legend.hidden = !points.length;
+      panel.querySelector('.ob-sharing').hidden = !points.length;
       if (picking) {
         message.textContent = 'Click just outside a building within 100 m of the junction. Esc cancels.';
         return;
@@ -166,6 +168,16 @@
       const count = unknown === times.length ? 'Unknown' : score+'/21 both clear'+(unknown?' ('+unknown+' unknown)':'');
       const stat = element('strong','ob-score',count);
       row.append(element('span','ob-number',String(id)),stat,strip,label,del);
+      const street=element('button','ob-street','Street View ↗');
+      street.type='button';
+      street.setAttribute('aria-label','Open nearby Google Street View for point '+id);
+      street.onclick=()=>{
+        if(removed || !points.includes(point))return;
+        const url=nearbyStreetURL({lat:origin[1],lng:origin[0]},
+          {lat:match.center[1],lng:match.center[0]});
+        if(url)window.open(url,'_blank','noopener,noreferrer');
+      };
+      row.append(street);
       list.append(row);
       points.push(point);
       highlight(point);

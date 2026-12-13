@@ -236,3 +236,41 @@ main .mapIcon{width:115px;height:94px;stroke-width:1.5;margin-bottom:16px}
  .stage:has(#mapPrompt:not([hidden]) #loadOffline:not([hidden])){min-height:458px}
  .mapActions button{font-size:12px}
 }
+
+/* Keep assumptions separate from provider controls and attribution. */
+.workspace:has(.lens) #editor,.workspace:has(.lens) .assumptions>h2,.workspace:has(.lens) .assumptions>p{display:none}
+.workspace:has(.lens) .replay-context{border:0;margin:0;padding:0}
+.workspace:has(.lens) .stage{height:clamp(390px,65vh,740px)}
+.lens{padding:clamp(16px,1.5vw,24px);background:var(--card);border:1px solid var(--line);border-radius:11px;min-width:0}
+.lens-top,.lens-actions,.lens-slots{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.lens-top{justify-content:space-between}
+.lens-top h2{font-size:20px}
+.lens-actions{margin-top:14px}
+.lens button{min-height:35px;padding-inline:10px;font-size:13px;flex:1;white-space:nowrap}
+.lens-slots button{width:32px;min-height:32px}
+.lens-slots [aria-pressed=true]{color:var(--card);background:var(--ink);border-color:var(--ink)}
+.lens .lens-status{margin:12px 0 0;min-height:42px}
+.lens .lens-note{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin:17px 0 0;padding-top:13px}
+.lens-inputs{display:grid;grid-template-columns:1fr;margin-top:18px;gap:12px}
+.lens-inputs label{font-size:13px;font-weight:500;display:block}
+.lens-inputs output{font:13px var(--mono);float:right;color:var(--forest)}
+.lens-inputs input{display:block;accent-color:var(--hot);margin:6px 0 0;width:100%}
+.lens-feedback{margin-top:14px;padding:10px 12px;border-radius:6px;color:var(--forest);background:#e8f3eb;font-size:13px;font-weight:500}
+.lens-feedback.warning{background:#fff0e5;color:#8c3610}
+.lens-feedback button{margin-top:7px;border-color:currentColor;min-height:30px}
+.lens-pano{width:100%;height:100%;min-height:0}
+@media(max-width:850px){
+ .workspace:has(.lens) .stage{height:55vh;max-height:60vh}
+ .workspace:has(.lens) .assumptions{display:none}
+ .lens-inputs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
+
+.external-pano{font-size:13px;min-height:32px;padding:0 9px;white-space:nowrap}
+#mapPrompt .external-pano{border:none;color:#eaf6ff;text-decoration:underline;text-underline-offset:3px}
+#mapPrompt .external-pano:hover{background:#6284a535}
+#mapBar{flex-wrap:wrap}
+#mapStatus{flex:1 1 140px}
+@media(max-height:830px) and (min-width:851px){
+ #mapPrompt{padding:12px}
+ #mapPrompt .mapIcon{height:44px;margin-bottom:5px}
+}

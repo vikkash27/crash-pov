@@ -32,3 +32,8 @@
  .ob-actions{flex-wrap:wrap;gap:6px}
 }
 @media(max-width:520px){.observer{padding:12px}.observer .ob-pick{min-height:42px}}
+
+.observer .ob-street{grid-column:2/-1;justify-self:start;padding:0 8px;font-size:12px;min-height:28px;color:#166348}
+@container (max-width:690px){
+ .observer .ob-street{grid-row:4;grid-column:1/-1}
+}

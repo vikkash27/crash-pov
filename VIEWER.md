@@ -1,6 +1,6 @@
 # Sightline viewer · Terms of use and privacy policy
 
-13 December 2026 · Local prototype · Applies to `/immersive` and the map in `/views`
+13 December 2026 · Local prototype · Applies to `/immersive`, `/views` and `/replay`
 
 ## Terms of use
 
@@ -9,6 +9,14 @@ Sightline includes Google Maps features and content. Your use of these features 
 Use the viewer for orientation only. Imagery may be outdated or incomplete. Verify the premises independently. A map or street view cannot establish that a camera operated or recorded an event.
 
 You are responsible for having permission to share the location. Do not enter confidential case details or use the viewer to identify or track individuals. Do not scrape, save, crop, redistribute or analyse Google imagery with a model. Keep all Google Maps and third-party credits visible. Sightline keeps these views out of camera detection, evidence reports and video exports.
+
+## Compare possible camera angles
+
+Open [16th and Mission in San Francisco](http://127.0.0.1:8765/replay?example=mission) or open Replay from a search. Select **Google 3D · Camera preview** and **Place camera**. Click the pavement below the assumed mount, 3–100 m from the search point. Avoid trees and roofs. The preview starts 4 m above the selected surface and aims at the search point, assuming level ground. Adjust the height, turn, tilt and vertical field of view. Switch between A, B and C to compare up to three placements. Changing maps clears them.
+
+The frame check uses the requested lens angles and map aspect ratio. It cannot test obstructions or confirm where a real camera points. Google may constrain a low viewpoint. Use **Return to position** after moving away. **Compare Street View** asks for the nearest outdoor panorama within 25 m, shows its offset and date when available, and aims toward the search point from the panorama. This picture may come from a different date or side of the street.
+
+When embedded maps are unavailable, **Nearby Street View** opens the search point in Google Maps. The separate road simulation also offers a Street View link for each manually chosen test point. Opening a link shares the selected position with Google. External panoramas can snap to another position without a distance limit.
 
 ## Privacy policy
 
