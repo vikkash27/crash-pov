@@ -108,6 +108,9 @@ def _metrics(state, places):
         and 0 <= times[k] < 86400
     }
     flags = []
+    if (getattr(state.get("addresses"), "partial", False)
+            or stages.get("addresses") == "partial" or state.get("addresses_partial") is True):
+        flags.append("addresses_partial")
     if places and (getattr(state.get("businesses"), "partial", False)
                    or stages.get("businesses") == "partial" or state.get("businesses_partial") is True):
         flags.append("businesses_partial")

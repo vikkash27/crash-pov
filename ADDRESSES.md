@@ -2,6 +2,8 @@
 
 `addresses.lookup(lat, lng)` returns complete address candidates within 100 metres of the crash, nearest first. The coordinates identify public address points. The distance is measured from the crash site in metres.
 
+**Check `rows.partial` even when the list is empty.** The result is a list subclass. The flag stays true if a source fails, even when a fallback returns rows. It also flags a known ArcGIS truncation or a possible cutoff at DataSF’s 1,000-row or Photon’s 50-row limit, before filtering and deduplication. A successful DataSF retry recovers the same search area. A normal empty response alone leaves the flag false. Neither state guarantees exhaustive coverage. The engine exposes the flag separately as `addresses_partial` because the JSON array contains only address records.
+
 **A reviewer must identify the building.** Compare a readable door number or branch-specific storefront against the linked source and the wider photo. Check the postal city, ZIP and any required unit independently. Keep ambiguous premises in review. A record marked `complete` contains number, street, city, state and a formatted ZIP. Deliverability and camera ownership remain unverified.
 
 `addresses.rank(rows, view_lat, view_lng, heading=None)` returns up to ten choices. With no heading it prioritises distance to the photographer. For a known viewing direction in degrees clockwise from north, it adds up to 60 metres of ranking penalty for points behind the view. A panorama's travel heading may differ from the direction of the crop. Pass the crop direction when available, otherwise omit heading. Ranking leaves each row's crash distance intact. The full list remains available for manual selection.

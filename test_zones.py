@@ -88,6 +88,12 @@ class ZonesTests(TestCase):
         state['stages']['imagery'] = 'done'
         self.assertEqual(summarize(state)['status']['photos'], 'partial')
 
+    def test_partial_addresses_are_never_reported_as_complete_or_clean_empty(self):
+        state = live(addresses_partial=True, addresses=[point(complete=True)])
+        self.assertEqual(summarize(state)['status']['addresses'], 'partial')
+        state.update(addresses=[], messages=['No address candidates returned.'])
+        self.assertEqual(summarize(state)['status']['addresses'], 'unavailable')
+
     def test_loading_and_unknown(self):
         state = live(stages=dict(imagery='running', addresses='pending', shops='loading'),
                      frames=[point()])

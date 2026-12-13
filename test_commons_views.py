@@ -45,7 +45,7 @@ class CommonsTest(unittest.TestCase):
 
     def run_query(self, *pages, payload=None):
         api = MagicMock(status_code=200)
-        api.json.return_value = {"query": {"pages": pages}}
+        api.json.return_value = {"query": {"pages": list(pages)}}
         response = MagicMock(status_code=200)
         response.__enter__.return_value = response
         response.iter_content.return_value = [self.data if payload is None else payload]
@@ -122,9 +122,11 @@ class CommonsTest(unittest.TestCase):
 
     def test_reject_blank_corrupt_or_changed_bytes(self):
         for data in (jpeg(blank=True), b"invalid"):
-            self.assertEqual(self.run_query(page(data), payload=data), [])
+            with self.assertRaises(commons.CommonsUnavailable):
+                self.run_query(page(data), payload=data)
         altered = b"x" + self.data[1:]
-        self.assertEqual(self.run_query(page(self.data), payload=altered), [])
+        with self.assertRaises(commons.CommonsUnavailable):
+            self.run_query(page(self.data), payload=altered)
 
     def test_exif_orientation_is_disclosed(self):
         data = jpeg(orientation=6)
@@ -140,8 +142,53 @@ class CommonsTest(unittest.TestCase):
         self.assertEqual(list(commons.iter_views(40, -70, 0)), [])
         self.get.assert_not_called()
         self.get.side_effect = requests.Timeout
-        self.assertEqual(list(commons.iter_views(40, -70)), [])
+        with self.assertRaises(commons.CommonsUnavailable):
+            list(commons.iter_views(40, -70))
         self.get.assert_called_once()
+
+    def test_multi_author_default_pin_filtered_before_subject_checks(self):
+        rows = [page(self.data, Artist="Alex"), page(self.data, "Interior", Artist="Blair",
+                                                    GPSLatitude="40.000000")]
+        self.assertEqual(self.run_query(*rows), [])
+        self.get.assert_called_once()
+        # Do not group nearby but different tags by rounding.
+        distinct = page(self.data, Artist="Casey", GPSLatitude="40.000001")
+        view, = self.run_query(*rows, distinct)
+        self.assertEqual(view["lat"], 40.000001)
+
+    def test_default_pin_even_with_one_author_but_allow_small_sequences(self):
+        repeated = [dict(page(self.data), pageid=i + 1) for i in range(43)]
+        other = [page(self.data, "Interior", GPSLatitude="40.0001") for _ in range(7)]
+        self.assertEqual(self.run_query(*repeated, *other), [])
+        self.get.assert_called_once()
+        self.assertEqual(len(self.run_query(*repeated[:2])), 1)
+
+    def test_empty_search_and_provider_failure_differ(self):
+        for body in ({"batchcomplete": True}, {"query": {"pages": []}}):
+            self.get.return_value.status_code = 200
+            self.get.return_value.json.return_value = body
+            self.assertEqual(list(commons.iter_views(40, -70)), [])
+        for status, body in ((403, {}), (503, {}), (200, {"error": {"code": "maxlag"}}),
+                             (200, {"query": {"pages": None}}), (200, {})):
+            self.get.return_value.status_code = status
+            self.get.return_value.json.return_value = body
+            with self.subTest(status=status, body=body), self.assertRaises(commons.CommonsUnavailable):
+                list(commons.iter_views(40, -70))
+
+    def test_failed_downloads_and_partial_success(self):
+        api = MagicMock(status_code=200)
+        api.json.return_value = {"query": {"pages": [page(self.data), page(jpeg(blank=True))]}}
+        def media(status):
+            response = MagicMock(status_code=status)
+            response.__enter__.return_value = response
+            response.iter_content.return_value = [self.data]
+            return response
+        for failures in ([requests.Timeout], [media(429)], [media(404), media(404)]):
+            self.get.side_effect = [api, *failures]
+            with self.assertRaises(commons.CommonsUnavailable):
+                list(commons.iter_views(40, -70))
+        self.get.side_effect = [api, media(200), requests.Timeout]
+        self.assertEqual(len(list(commons.iter_views(40, -70))), 1)
 
 
 if __name__ == "__main__":

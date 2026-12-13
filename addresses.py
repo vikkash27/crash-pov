@@ -33,6 +33,18 @@ _STATES = {
 _LOG = logging.getLogger(__name__)
 
 
+class AddressResults(list):
+    """Public address rows with a per-lookup warning about possible omissions."""
+
+    def __init__(self, rows=(), *, partial=False):
+        super().__init__(rows)
+        self.partial = partial
+
+
+class _LimitReached(Exception):
+    """A provider has yielded its usable rows but may have more."""
+
+
 def _point(lat, lng):
     if isinstance(lat, bool) or isinstance(lng, bool):
         raise ValueError('Invalid coordinates')
@@ -145,14 +157,14 @@ def _arcgis(origin, url):
             yield _candidate(origin, g.get('y'), g.get('x'), parts, source, link)
         if not data.get('exceededTransferLimit'):
             return
-    _LOG.warning('%s address results truncated at the page limit', source)
+    raise _LimitReached(source)
 
 
 def _san_francisco(origin):
     lat, lng = origin
     fields = ('eas_address_id,address_number,address_number_suffix,street_full_street_name,'
               'zip_code,latitude,longitude')
-    params = {'$select': fields, '$where': f'within_circle(point,{lat},{lng},100)'}
+    params = {'$select': fields, '$where': f'within_circle(point,{lat},{lng},100)', '$limit': 1000}
     try:
         data = _get(_SF, params).json()
     except requests.Timeout:
@@ -161,7 +173,7 @@ def _san_francisco(origin):
         dy = 0.00093
         dx = dy / math.cos(math.radians(lat))
         box = f'within_box(point,{lat+dy:.7f},{lng-dx:.7f},{lat-dy:.7f},{lng+dx:.7f})'
-        data = _get(_SF, {'$select': fields, '$where': box}, timeout=(2, 3)).json()
+        data = _get(_SF, {**params, '$where': box}, timeout=(2, 3)).json()
     if not isinstance(data, list):
         raise ValueError('DataSF query failed')
     for item in data:
@@ -178,6 +190,8 @@ def _san_francisco(origin):
             link = _SF + '?' + urlencode({'$select': fields, 'eas_address_id': item['eas_address_id']})
         yield _candidate(origin, item.get('latitude'), item.get('longitude'), parts,
                          'DataSF Enterprise Addressing System', link)
+    if len(data) >= params['$limit']:
+        raise _LimitReached('DataSF')
 
 
 def _photon(origin):
@@ -204,10 +218,12 @@ def _photon(origin):
                  a.get('state'), a.get('postcode'))
         yield _candidate(origin, point[1], point[0], parts,
                          '© OpenStreetMap contributors via Photon', link)
+    if len(data['features']) >= params['limit']:
+        raise _LimitReached('Photon')
 
 
 def lookup(lat, lng):
-    """Return nearby building addresses, nearest first. [] means no usable results."""
+    """Return nearest-first AddressResults. Check .partial even when empty."""
     origin = _point(lat, lng)
     lat, lng = origin
     providers = [_arcgis(origin, _NAD)]
@@ -216,6 +232,7 @@ def lookup(lat, lng):
     if 32.7 <= lat <= 34.85 and -119 <= lng <= -117.63:
         providers.append(_arcgis(origin, _LA))
     providers.append(_photon(origin))
+    partial = False
     for provider in providers:
         found = {}
         try:
@@ -224,11 +241,16 @@ def lookup(lat, lng):
                     key = _address_key(row['address'])
                     if key not in found or row['distance'] < found[key]['distance']:
                         found[key] = row
+        except _LimitReached as exc:
+            partial = True
+            _LOG.warning('%s address results may be truncated at the page limit', exc)
         except (requests.RequestException, ValueError) as exc:
+            partial = True
             _LOG.warning('%s address lookup failed (%s)', provider.__name__, type(exc).__name__)
         if found:
-            return sorted(found.values(), key=lambda r: (r['distance'], r['address']))
-    return []
+            rows = sorted(found.values(), key=lambda r: (r['distance'], r['address']))
+            return AddressResults(rows, partial=partial)
+    return AddressResults(partial=partial)
 
 
 def rank(addresses, view_lat, view_lng, heading=None):

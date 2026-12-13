@@ -97,6 +97,11 @@ def _offline_engine(**settings):
 
 
 class BatchTests(unittest.TestCase):
+    def test_partial_addresses_without_places(self):
+        data = FakeCase(1, False).snapshot()
+        data["addresses_partial"] = True
+        self.assertIn("addresses_partial", batch._metrics(data, False)["flags"])
+
     def test_partial_contacts_are_flagged_with_primary_rows_retained(self):
         from businesses import BusinessResults
         data = FakeCase(1, True).snapshot()

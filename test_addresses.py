@@ -1,4 +1,5 @@
 """Offline tests using synthetic public address records."""
+import json
 import unittest
 from unittest.mock import Mock, patch
 
@@ -39,6 +40,7 @@ class LookupTests(unittest.TestCase):
             response(dict(features=[near, feature(AddNo_Full='12-14')]))]
         rows = addresses.lookup(LAT, LNG)
         self.assertEqual(len(rows), 2)
+        self.assertFalse(rows.partial)
         self.assertEqual(rows[0]['address'], '12-14 North Oak St, Boston, MA 02110')
         self.assertAlmostEqual(rows[1]['distance'], 11.12, places=2)
         self.assertIn('objectIds=21', rows[1]['source_url'])
@@ -68,14 +70,20 @@ class LookupTests(unittest.TestCase):
     def test_pagination_has_a_hard_stop(self, get):
         get.return_value = response(dict(features=[feature()], exceededTransferLimit=True))
         with self.assertLogs('addresses', 'WARNING'):
-            self.assertEqual(len(addresses.lookup(LAT, LNG)), 1)
+            rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows.partial)
         self.assertEqual(get.call_count, 3)
 
     def test_keep_first_page_after_timeout(self, get):
         get.side_effect = [response(dict(features=[feature()], exceededTransferLimit=True)),
                            requests.Timeout('sensitive example text')]
         with self.assertLogs('addresses', 'WARNING') as logs:
-            self.assertEqual(len(addresses.lookup(LAT, LNG)), 1)
+            rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows.partial)
+        self.assertIsInstance(rows, list)
+        self.assertEqual(json.loads(json.dumps(rows)), list(rows))
         self.assertNotIn('sensitive example text', repr(logs.output))
         self.assertEqual(get.call_count, 2)
 
@@ -98,6 +106,7 @@ class LookupTests(unittest.TestCase):
             record, dict(record, address_number='80', latitude=37.7772, longitude=-122.4316)])]
         rows = addresses.lookup(37.7763, -122.4327)
         self.assertEqual(len(rows), 1)
+        self.assertFalse(rows.partial)
         self.assertIn('within_box', get.call_args.kwargs['params']['$where'])
         self.assertEqual(get.call_args.kwargs['timeout'], (2, 3))
 
@@ -119,6 +128,7 @@ class LookupTests(unittest.TestCase):
         with self.assertLogs('addresses', 'WARNING'):
             rows = addresses.lookup(LAT, LNG)
         self.assertEqual(len(rows), 1)
+        self.assertTrue(rows.partial)
         self.assertEqual(rows[0]['address'], '101 Oak Street, Boston, MA 02110')
         self.assertEqual(rows[0]['source_url'], 'https://www.openstreetmap.org/way/27')
         self.assertEqual(get.call_args.kwargs['params']['radius'], .1)
@@ -126,7 +136,38 @@ class LookupTests(unittest.TestCase):
     def test_all_sources_unavailable(self, get):
         get.side_effect = [requests.Timeout(), ValueError('non-JSON')]
         with self.assertLogs('addresses', 'WARNING'):
-            self.assertEqual(addresses.lookup(LAT, LNG), [])
+            rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(rows, [])
+        self.assertTrue(rows.partial)
+
+    def test_clean_empty_and_flags_do_not_leak_across_lookups(self, get):
+        empty = response(dict(features=[]))
+        get.side_effect = [requests.Timeout(), empty, empty, empty]
+        with self.assertLogs('addresses', 'WARNING'):
+            first = addresses.lookup(LAT, LNG)
+        second = addresses.lookup(LAT, LNG)
+        self.assertEqual(first, second)
+        self.assertTrue(first.partial)
+        self.assertFalse(second.partial)
+
+    def test_photon_limit_before_deduplication(self, get):
+        attrs = dict(osm_id=27, osm_type='W', countrycode='US', housenumber='101',
+                     street='Oak Street', city='Boston', state='Massachusetts', postcode='02110')
+        house = dict(properties=attrs, geometry=dict(type='Point', coordinates=[LNG, LAT]))
+        get.side_effect = [response(dict(features=[])), response(dict(features=[house]*50))]
+        with self.assertLogs('addresses', 'WARNING'):
+            rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows.partial)
+
+    def test_datasf_limit_before_filtering(self, get):
+        record = dict(latitude='37.77631', longitude='-122.4327', address_number='78',
+                      street_full_street_name='OAK ST', zip_code='94117')
+        get.side_effect = [response(dict(features=[])), response([record] + [None]*999)]
+        with self.assertLogs('addresses', 'WARNING'):
+            rows = addresses.lookup(37.7763, -122.4327)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows.partial)
 
 
 class RankTests(unittest.TestCase):

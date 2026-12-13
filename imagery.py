@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
 from math import asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
-from threading import Semaphore
+from threading import Event, Semaphore
 from time import monotonic
 from urllib.parse import urlparse
 
@@ -17,6 +17,10 @@ _API = "https://api.kartaview.org/2.0/photo/"
 _LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/"
 # One decoded 13k panorama alone can occupy over 320 MiB. Queue compressed bytes.
 _DECODE = Semaphore(1)
+
+
+class KartaViewUnavailable(RuntimeError):
+    """A provider failure left this search without any views."""
 
 
 def _distance(a, b, c, d):
@@ -92,7 +96,7 @@ def _photo(row, lat, lng, creator=""):
         return
 
 
-def _metadata(*, attempts=2, **params):
+def _metadata(*, attempts=2, metadata_failed=None, **params):
     for attempt in range(attempts):
         try:
             r = requests.get(_API, params=params, timeout=(3, 5))
@@ -108,15 +112,18 @@ def _metadata(*, attempts=2, **params):
             break
         except (requests.RequestException, KeyError, TypeError, ValueError, OverflowError):
             continue
+    if metadata_failed is not None:
+        metadata_failed.set()
     return []
 
 
-def _local_photos(lat, lng):
+def _local_photos(lat, lng, metadata_failed=None):
     # The radial query can collapse a whole drive into one result. A tight
     # bounding box returns individual positions, independent of sequence pages.
     dy = degrees(100 / 6_371_009)
     dx = dy / max(0.001, cos(radians(lat)))
     rows = _metadata(
+        metadata_failed=metadata_failed,
         nwLat=min(90, lat + dy),
         nwLng=max(-180, lng - dx),
         seLat=max(-90, lat - dy),
@@ -132,6 +139,7 @@ def _local_photos(lat, lng):
         # A dense first page can be dominated by a single route. Also try the
         # radius search if the box was empty or unavailable.
         routes = _metadata(
+            metadata_failed=metadata_failed,
             lat=lat,
             lng=lng,
             radius=100,
@@ -145,11 +153,13 @@ def _local_photos(lat, lng):
     return photos
 
 
-def _adjacent(seed, lat, lng):
+def _adjacent(seed, lat, lng, metadata_failed=None):
     # Page boundaries are approximate: deleted photos leave holes in sequenceIndex.
     # Pick a page size that puts our target as close to the middle as possible.
     size = min((60, 80, 100, 120, 150), key=lambda n: abs(seed.index % n - n / 2))
-    rows = _metadata(sequenceId=seed.seq, page=1 + seed.index // size, itemsPerPage=size)
+    rows = _metadata(
+        metadata_failed=metadata_failed, sequenceId=seed.seq, page=1 + seed.index // size, itemsPerPage=size
+    )
     return [p for row in rows if (p := _photo(row, lat, lng, seed.creator)) and p.seq == seed.seq]
 
 
@@ -291,28 +301,32 @@ def _score(p, chosen):
 
 
 def iter_views(lat: float, lng: float, limit: int = 12):
-    """Yield distinct public views within 100 m. No coverage yields an empty iterator."""
+    """Yield public views within 100 m. Raise KartaViewUnavailable only on total failure."""
     if not (-90 <= lat <= 90 and -180 <= lng <= 180):
         raise ValueError("Invalid coordinates")
     limit = min(24, int(limit))
     if limit <= 0:
         return
     deadline = monotonic() + 45
-    photos = _local_photos(lat, lng)
+    metadata_failed = Event()  # Shared only with this search's adjacent-page workers.
+    photos = _local_photos(lat, lng, metadata_failed)
+    if not photos:
+        if metadata_failed.is_set():
+            raise KartaViewUnavailable("KartaView metadata unavailable")
+        return
+    downloaded = False
     pool = ThreadPoolExecutor(5)
     try:
         used, queue = [], []
         remaining = limit
         seeds = sorted(photos.values(), key=lambda p: _score(p, []), reverse=True)
-        if not seeds:
-            return
         first = seeds[0]
         queue.append((first, pool.submit(_download, first)))
         used.append(photos.pop(first.id))
         dense = Counter(p.seq for p in seeds)
         sparse = {p.seq: p for p in reversed(seeds) if dense[p.seq] < 3}
         expand = sorted(sparse.values(), key=lambda p: _score(p, []), reverse=True)
-        pending = [pool.submit(_adjacent, p, lat, lng) for p in expand[:2]] if limit > 1 else []
+        pending = [pool.submit(_adjacent, p, lat, lng, metadata_failed) for p in expand[:2]] if limit > 1 else []
         failed = Counter()
         missing = set()
         successful = set()
@@ -355,9 +369,12 @@ def iter_views(lat: float, lng: float, limit: int = 12):
                 break
             p, future = queue.pop(0)
             try:
-                views = _views(p, future.result(timeout=max(0, deadline - monotonic())))
+                data = future.result(timeout=max(0, deadline - monotonic()))
             except TimeoutError:
                 break
+            # A delivered photo rejected for quality is still a working download.
+            downloaded = downloaded or bool(data)
+            views = _views(p, data)
             if not views:
                 failed[p.seq] += 1
                 missing.add(p.id)
@@ -370,3 +387,5 @@ def iter_views(lat: float, lng: float, limit: int = 12):
                 remaining -= 1
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+    if remaining == limit and (metadata_failed.is_set() or not downloaded):
+        raise KartaViewUnavailable("KartaView imagery unavailable")

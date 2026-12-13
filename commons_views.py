@@ -80,6 +80,27 @@ def _valid_size(w, h):
     return min(w, h) >= 800 and max(w, h) <= 2.2 * min(w, h) and w * h <= 20_000_000
 
 
+def _ambiguous_tags(pages):
+    """Find likely shared default pins before subject, date and rights filtering."""
+    authors, files = {}, {}
+    for page in pages:
+        try:
+            meta = page["imageinfo"][0]["extmetadata"]
+            point = (float(meta["GPSLatitude"]["value"]), float(meta["GPSLongitude"]["value"]))
+            name = (meta.get("Artist", {}).get("value")
+                    or meta.get("Attribution", {}).get("value") or "")
+            author = _plain(name).casefold()
+            files.setdefault(point, set()).add(int(page["pageid"]))
+            if author:
+                authors.setdefault(point, set()).add(author)
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError, OverflowError):
+            continue
+    # Allow a short sequence by one photographer. A large batch at an identical
+    # point is suspect even when only one contributor is named.
+    return {point for point, ids in files.items()
+            if len(ids) >= 10 or len(authors.get(point, ())) >= 2}
+
+
 def _candidate(page, lat, lng):
     try:
         info = page["imageinfo"][0]
@@ -130,7 +151,7 @@ def _candidate(page, lat, lng):
 def _download(session, info, record, deadline):
     with session.get(info["url"], stream=True, timeout=(3, 6), allow_redirects=False) as r:
         if r.status_code in (401, 403, 429, 503):
-            r.raise_for_status()
+            raise requests.HTTPError(response=r)
         if r.status_code != 200:
             return
         data = bytearray()
@@ -157,36 +178,68 @@ def _download(session, info, record, deadline):
         return
 
 
+class CommonsUnavailable(RuntimeError):
+    """The source failed before it could supply a usable photo."""
+
+
+def _search(session, params):
+    try:
+        response = session.get(_API, params=params, timeout=(3, 7), allow_redirects=False)
+        if response.status_code != 200:
+            raise CommonsUnavailable("Commons search failed")
+        body = response.json()
+        if not isinstance(body, dict) or "error" in body or body.get("errors"):
+            raise CommonsUnavailable("Commons search failed")
+        # MediaWiki omits query altogether when the generator has zero hits.
+        if body.get("batchcomplete") is True and "query" not in body:
+            return []
+        pages = body["query"]["pages"]
+        if not isinstance(pages, list):
+            raise CommonsUnavailable("Invalid Commons response")
+        return pages
+    except (requests.RequestException, TypeError, ValueError, KeyError):
+        raise CommonsUnavailable("Commons search failed") from None
+
+
 def iter_views(lat: float, lng: float, limit: int = 4):
-    """Yield geotagged exterior candidates within 100 m, or none on an API failure."""
+    """Yield nearby exterior views. Empty means no eligible files. Outages raise."""
     if not (-90 <= lat <= 90 and -180 <= lng <= 180):
         raise ValueError("Invalid coordinates")
-    remaining = min(8, int(limit))
-    if remaining <= 0:
+    limit = min(8, int(limit))
+    if limit <= 0:
         return
     params = dict(action="query", generator="geosearch", ggsnamespace=6, ggslimit=50,
                   ggscoord=f"{lat:.7f}|{lng:.7f}", ggsradius=100, prop="imageinfo",
                   iiprop="url|size|mime|sha1|extmetadata", iiextmetadatafilter="|".join(_FIELDS),
                   iiextmetadatalanguage="en", format="json", formatversion=2)
     deadline = monotonic() + 30
-    try:
-        with requests.Session() as session:
-            session.headers.update({"User-Agent": _AGENT})
-            response = session.get(_API, params=params, timeout=(3, 7), allow_redirects=False)
-            if response.status_code != 200:
-                return
-            pages = response.json()["query"]["pages"]
-            candidates = [c for p in pages if (c := _candidate(p, lat, lng))]
-            seen = set()
-            for _, info, record in sorted(candidates, key=lambda c: -c[0]):
-                if remaining <= 0 or monotonic() >= deadline or len(seen) >= 10:
-                    break
-                if info["sha1"] in seen:
-                    continue
-                seen.add(info["sha1"])
+    with requests.Session() as session:
+        session.headers.update({"User-Agent": _AGENT})
+        pages = _search(session, params)
+        ambiguous = _ambiguous_tags(pages)
+        candidates = []
+        for page in pages:
+            if candidate := _candidate(page, lat, lng):
+                record = candidate[2]
+                if (record["lat"], record["lng"]) not in ambiguous:
+                    candidates.append(candidate)
+        seen = set()
+        yielded = 0
+        for _, info, record in sorted(candidates, key=lambda c: -c[0]):
+            if yielded >= limit or monotonic() >= deadline or len(seen) >= 10:
+                break
+            if info["sha1"] in seen:
+                continue
+            seen.add(info["sha1"])
+            try:
                 image = _download(session, info, record, deadline)
-                if image is not None:
-                    yield dict(record, image=image)
-                    remaining -= 1
-    except (requests.RequestException, TypeError, ValueError, KeyError):
-        return
+            except requests.RequestException:
+                # Stop on a network failure, blocked access or throttling.
+                break
+            if image is not None:
+                yielded += 1
+                paused = monotonic()
+                yield dict(record, image=image)
+                deadline += monotonic() - paused
+        if candidates and not yielded:
+            raise CommonsUnavailable("No usable Commons downloads")

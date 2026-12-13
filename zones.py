@@ -121,7 +121,9 @@ def summarize(state, shops=None):
         empty=reported('no usable views returned'))
     result['status']['addresses'] = _status(
         stages.get('addresses'), totals['addresses'], missing['addresses'],
-        outage=reported('address lookup unavailable'), empty=reported('no address candidates returned'))
+        outage=(reported('address lookup unavailable') or state.get('addresses_partial') is True
+                or getattr(state.get('addresses'), 'partial', False)),
+        empty=reported('no address candidates returned'))
     shop_stage = stages.get('shops', stages.get('open_business'))
     result['status']['shops'] = _status(
         shop_stage, totals['shops'], missing['shops'],

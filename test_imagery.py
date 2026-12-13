@@ -2,7 +2,7 @@
 
 import unittest
 from io import BytesIO
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import requests
 from PIL import Image
@@ -43,6 +43,12 @@ def frame():
     return encode(image)
 
 
+def metadata(rows):
+    response = Mock(status_code=200)
+    response.json.return_value = {"status": {"apiCode": 600}, "result": {"data": rows}}
+    return response
+
+
 class ImageryTest(unittest.TestCase):
     def setUp(self):
         stub = patch.object(kv.requests, "get")
@@ -56,9 +62,10 @@ class ImageryTest(unittest.TestCase):
                 list(kv.iter_views(lat, lng))
         self.get.assert_not_called()
 
-    def test_timeout_and_provider_reply_without_results(self):
+    def test_metadata_timeout_and_provider_error_are_reported(self):
         self.get.side_effect = requests.Timeout
-        self.assertEqual(list(kv.iter_views(40, -74)), [])
+        with self.assertRaises(kv.KartaViewUnavailable):
+            list(kv.iter_views(40, -74))
         self.assertEqual(self.get.call_count, 2)
         self.get.side_effect = None
         self.get.return_value = Mock(status_code=200)
@@ -66,7 +73,46 @@ class ImageryTest(unittest.TestCase):
             "status": {"apiCode": 401},
             "result": {"data": [row()]},
         }
-        self.assertEqual(list(kv.iter_views(40, -74)), [])
+        with self.assertRaises(kv.KartaViewUnavailable):
+            list(kv.iter_views(40, -74))
+
+    def test_clean_empty_and_ineligible_results_are_sparse(self):
+        for rows in ([], [row(visibility="private"), row(lat=41)]):
+            self.get.return_value = metadata(rows)
+            self.assertEqual(list(kv.iter_views(40, -74)), [])
+        self.assertEqual(self.get.call_count, 4)
+
+    def test_failed_query_then_empty_fallback_is_unavailable(self):
+        self.get.side_effect = [Mock(status_code=500), metadata([])]
+        with self.assertRaises(kv.KartaViewUnavailable):
+            list(kv.iter_views(40, -74))
+
+    def test_all_cdn_downloads_http_500_are_reported_with_bounded_attempts(self):
+        rows = [row(i, lat=40 + (i - 9) * 0.00009) for i in range(18)]
+        outage = MagicMock()
+        outage.__enter__.return_value.status_code = 500
+        response = metadata(rows)
+        self.get.side_effect = lambda url, **kwargs: response if url == kv._API else outage
+        with self.assertRaises(kv.KartaViewUnavailable):
+            list(kv.iter_views(40, -74, 10))
+        self.assertGreater(outage.__enter__.call_count, 0)
+        # Four failed downloads on this route, plus up to three already queued.
+        self.assertLessEqual(outage.__enter__.call_count, 7)
+
+    def test_metadata_fallback_and_partial_downloads_preserve_valid_views(self):
+        self.get.side_effect = [
+            requests.Timeout,
+            metadata([row(), row(2, lat=40.0002), row(3, lat=40.0004)]),
+        ]
+        with patch.object(kv, "_download", side_effect=lambda p: frame() if p.id == "2" else None):
+            results = list(kv.iter_views(40, -74, 3))
+        self.assertEqual([v["id"] for v in results], ["kv-2-front"])
+
+    def test_quality_rejection_alone_is_not_an_outage(self):
+        self.get.return_value = metadata([row()])
+        blank = encode(Image.new("RGB", (960, 540), "grey"))
+        with patch.object(kv, "_download", return_value=blank):
+            self.assertEqual(list(kv.iter_views(40, -74, 1)), [])
 
     def test_only_public_active_nearby_frames(self):
         for bad in [
