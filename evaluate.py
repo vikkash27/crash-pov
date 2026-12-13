@@ -44,11 +44,16 @@ def evaluate(folder, model):
             raise RuntimeError("File checksum mismatch")
         if filename.suffix.lower() != '.jpg':
             continue
+        if filename.name in results:
+            raise ValueError("Duplicate photo")
         with Image.open(filename) as image:
-            results[filename.name] = detector.detect(ImageOps.exif_transpose(image).convert('RGB'))
+            photo = ImageOps.exif_transpose(image).convert('RGB')
+            photo.info.clear()
+            results[filename.name] = detector.detect(photo)
     elapsed = time.monotonic() - start
     truth = json.loads((photos / 'manifest.json').read_text())
-    assert {r['file'] for r in truth} == set(results)
+    if len(truth) != len(results) or {r['file'] for r in truth} != set(results):
+        raise ValueError("Manifest mismatch")
     tp = fp = fn = negatives = false_frames = 0
     for row in truth:
         hits = results[row['file']]
