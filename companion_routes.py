@@ -80,7 +80,7 @@ def _lookup_shops(case):
 
 def _branch(case, body):
     # Never accept a free-form name or postal address from this endpoint.
-    if body.get("independent") is not True or body.get("provider") not in ("linkup", "tavily"):
+    if body.get("independent") is not True or body.get("provider") not in ("linkup", "tavily", "parallel"):
         raise ValueError("Check the business record and select a provider first.")
     with case.lock:
         rows = getattr(case, "_local_shops", None) or []

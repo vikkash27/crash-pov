@@ -92,3 +92,58 @@ test('fallback headings are perpendicular even with only one explicit direction'
     }
   }
 });
+
+test('negated headings and speeds cannot become affirmative facts', () => {
+  for (const phrase of ["I wasn't heading north at 35 mph", 'I wasn’t going west at 35 mph',
+    'I did not drive east at 35 mph']) {
+    const out = parse(phrase + '. A car came from my left at 10 mph.');
+    assert.deepEqual(out.assumed, ['aDir', 'bDir', 'aMph']);
+    assert.equal(out.bMph, 10);
+  }
+  const denied = parse("I drove east at 20 mph. The other car didn't come from the north at 40 mph.");
+  assert.deepEqual(denied.assumed, ['bDir', 'bMph']);
+  assert.equal(denied.aDir, 'E');
+  assert.equal(denied.aMph, 20);
+});
+
+test('road limits and upper or lower bounds do not set a vehicle speed', () => {
+  for (const phrase of ['along a 30 mph road', 'in a 30mph zone', 'at the 30 mph speed limit',
+    'where the speed limit was 30 mph', 'at no more than 30 mph', 'at least 30mph',
+    'under 50 km/h', 'at the posted limit of 50 kilometres per hour']) {
+    const out = parse('I drove east ' + phrase + '. A car came from the north at 14 mph.');
+    assert.deepEqual(out.assumed, ['aMph'], phrase);
+    assert.equal(out.bMph, 14);
+  }
+  const explicit = parse('I was heading south doing 20 mph in a 30 mph zone. A van came from the west at 11 mph.');
+  assert.equal(explicit.aMph, 20);
+  assert.deepEqual(explicit.assumed, []);
+});
+
+test('position alone supplies no motion, and explicit crossing language still works', () => {
+  const position = parse('I drove north at 25 mph. A car was on my right at 14 mph.');
+  assert.deepEqual(position.assumed, ['bDir']);
+  const moving = parse('I drove north at 25 mph. A car on my right was going east at 14 mph.');
+  assert.equal(moving.bDir, 'E');
+  assert.deepEqual(moving.assumed, []);
+  const crossing = parse('I drove north at 25 mph. A car came from my right at 14 mph.');
+  assert.equal(crossing.bDir, 'W');
+  assert.deepEqual(crossing.assumed, []);
+});
+
+test('stationary descriptions trigger a warning and leave motion assumed', () => {
+  for (const phrase of ['parked on my left', 'on my right waiting to pull out',
+    'at a standstill', 'not moving', 'stopped facing west']) {
+    const out = parse('I drove south at 20 mph. The other vehicle was ' + phrase + '.');
+    assert.deepEqual(out.assumed, ['bDir', 'bMph'], phrase);
+    assert.match(out.warning, /stationary/);
+  }
+});
+
+test('possessive and contracted apostrophe-s cannot supply a south heading', () => {
+  for (const phrase of ["The other car's speed was 24 mph", 'She’s driving at 24 mph']) {
+    assert.deepEqual(parse('I was eastbound at 28 mph. ' + phrase).assumed, ['bDir']);
+  }
+  const out = parse("I was eastbound at 28 mph. She's heading north at 24 mph.");
+  assert.deepEqual(out.assumed, []);
+  assert.equal(out.bDir, 'N');
+});

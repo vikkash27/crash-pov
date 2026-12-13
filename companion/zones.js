@@ -347,7 +347,7 @@ function addProviderCheck(li,row) {
   tools.className='branchTools';
   const feedback=element('div','');
   feedback.setAttribute('role','status');
-  for(const provider of ['Linkup','Tavily']){
+  for(const provider of ['Linkup','Parallel','Tavily']){
     const btn=element('button','Check with '+provider);
     btn.onclick=async()=>{
       if(!confirm('Have you checked the linked public business record? Send '+row.name+' at '+row.address+' to '+provider+' for one potentially billable check? Proceed only for an independent public business.')) return;

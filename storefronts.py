@@ -1,7 +1,7 @@
 """Interactive review of independently public storefronts within 100 m.
 
-Run `python3 -B storefronts.py` for a public lookup, or add --provider linkup
-or --provider tavily to offer one optional paid check. Enter coordinates at
+Run `python3 -B storefronts.py` for a public lookup, or add --provider with
+linkup, parallel or tavily to offer one optional paid check. Enter coordinates at
 the prompt. Use only authorised public locations. No case files or exports.
 """
 import argparse
@@ -147,7 +147,7 @@ def _review(provider):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=("linkup", "tavily"),
+    parser.add_argument("--provider", choices=("linkup", "tavily", "parallel"),
                         help="Offer one optional paid check after independent review.")
     args = parser.parse_args(argv)
     try:

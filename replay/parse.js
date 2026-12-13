@@ -6,10 +6,20 @@
   const rotate = (dir, steps) => compass[(compass.indexOf(dir) + steps + 4) % 4];
   const actor = /\b(?:i|we|my (?:car|vehicle)|our (?:car|vehicle)|(?:car|vehicle|driver|unit)\s*#?\s*(?:a|b|1|2|one|two)|(?:a|an|the|another|first|second|other|the other|the second) (?:car|vehicle|driver|truck|suv|van)|(?:car|truck|vehicle)(?= (?:was|came|coming|crossed|from))|they|he|she|b)\b/g;
   const cardinal = /\b(north|east|south|west|[nesw])(?:[ -]?bound|wards?)?\b/g;
-  const relative = /\b(?:from|on|out of) (?:my |our |the )?(left|right)(?:[ -]hand)?\b/g;
+  const relative = /\b(?:from|out of) (?:my |our |the )?(left|right)(?:[ -]hand)?\b/g;
   const diagonal = /\b(?:north|south)[ -]?(?:east|west)|\b[ns][ew](?:bound)?\b/;
   const speed = /([+-]?\d+(?:\.\d+)?)\s*(?:-\s*)?(mph|mi\s*\/\s*h|miles? (?:per|an) hour|kph|kmph|km\s*\/\s*h|(?:km|kilomet(?:er|re)s?) (?:per|an) hour)\b/g;
-  const uncertain = /\b(?:not|never|unsure|unknown|possibly|maybe|either|uncertain|might|can't|couldn't|don't know)\b/;
+  const uncertain = /n't\b|\b(?:not|never|unsure|unknown|possibly|maybe|either|uncertain|might|cannot)\b/;
+  const stationary = /\b(?:parked|stationary|stopped|waiting|at a standstill|not moving|wasn't moving|weren't moving)\b/;
+
+  function travelSpeed(match) {
+    const before = match.input.slice(0, match.index);
+    const after = match.input.slice(match.index + match[0].length);
+    // Posted limits and bounds describe a road or a range, not a measured speed.
+    if (/\b(?:limit|posted|maximum|minimum|restricted|limited)(?: (?:of|to|is|was|at))?[: ]+$/.test(before)) return false;
+    if (/\b(?:under|over|above|below|up to|at least|at most|more than|less than|faster than|slower than) $/.test(before)) return false;
+    return !/^[ -]+(?:(?:speed|dual) )?(?:limit|zone|road|street|sign|restriction|carriageway)\b/.test(after);
+  }
 
   function splitActors(text) {
     const parts = { a: '', b: '' };
@@ -33,12 +43,13 @@
   }
 
   function heading(part, reference) {
-    if (uncertain.test(part) || diagonal.test(part) ||
+    if (uncertain.test(part) || stationary.test(part) || diagonal.test(part) ||
         /\bor (?:from )?(?:the )?(?:north|south|east|west|left|right|[nesw]\b)/.test(part)) return;
     const dirs = new Set();
     for (const m of part.matchAll(cardinal)) {
       const before = part.slice(0, m.index);
       const after = part.slice(m.index + m[0].length);
+      if (before.endsWith("'")) continue; // "she's" and "driver's" do not imply south.
       if (/\b(?:on|along|at|onto) (?:the )?$/.test(before) &&
           !/bound|ward/.test(m[0])) continue;
       if (/^ (?:street|st|road|rd|ave|avenue|blvd|lane|ln)\b/.test(after)) continue;
@@ -64,7 +75,9 @@
     let aDir = heading(a);
     let bDir = heading(b, aDir || 'N');
     if (!aDir && b.match(relative)) missing.add('bDir');
-    if (diagonal.test(text) || /\b(?:turn\w*|merge\w*|merging|u-turn|roundabout|curv\w*|rear[ -]?end\w*|head[ -]?on|same (?:direction|lane)|opposite direction|parallel|overtak\w*|parked|stationary|stopped|revers\w*)\b/.test(text)) {
+    if (stationary.test(text)) {
+      notes.push('Both cars move in this perpendicular crossing. A stationary vehicle cannot be shown.');
+    } else if (diagonal.test(text) || /\b(?:turn\w*|merge\w*|merging|u-turn|roundabout|curv\w*|rear[ -]?end\w*|head[ -]?on|same (?:direction|lane)|opposite direction|parallel|overtak\w*|revers\w*)\b/.test(text)) {
       notes.push('Only straight, perpendicular travel is supported. Check both paths.');
     }
     if (/\b(?:hit|struck|colli\w*|crash\w*|impact\w*|t[ -]?bon\w*|sideswip\w*)\b/.test(text)) {
@@ -84,8 +97,8 @@
     }
 
     function mph(part, field, fallback) {
-      const matches = [...part.matchAll(speed)];
-      if (matches.length !== 1 || uncertain.test(part) ||
+      const matches = [...part.matchAll(speed)].filter(travelSpeed);
+      if (matches.length !== 1 || uncertain.test(part) || stationary.test(part) ||
           /\d\s*(?:-|to|or|and)\s*\d/.test(part)) {
         missing.add(field);
         return fallback;

@@ -9,7 +9,8 @@ from urllib.parse import urlsplit
 import requests
 
 
-_PROVIDERS = {'tavily': 'TAVILY_API_KEY', 'linkup': 'LINKUP_API_KEY'}
+_PROVIDERS = {'tavily': 'TAVILY_API_KEY', 'linkup': 'LINKUP_API_KEY', 'parallel': 'PARALLEL_API_KEY'}
+_PARALLEL = 'https://api.parallel.ai/v1/search'
 _STATES = frozenset(('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD '
                      'MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD '
                      'TN TX UT VT VA WA WV WI WY AS GU MP PR VI').split())
@@ -29,6 +30,7 @@ _PHONE = re.compile(r'(?:\+?1[. -]?)?(?:\([2-9][0-9]{2}\)|[2-9][0-9]{2})'
                     r'[. -]?[2-9][0-9]{2}[. -]?[0-9]{4}(?![0-9])')
 _CONTACT = re.compile(r'^[\s|·,:–—-]{1,16}(?:(?:call|phone|tel(?:ephone)?)'
                       r'[. :]{1,8})?(' + _PHONE.pattern + r')', re.I)
+_PHONE_LINK = re.compile(r'\[(' + _PHONE.pattern + r')\]\(tel:(' + _PHONE.pattern + r')\)', re.I)
 _UNSAFE = re.compile(r'\b(?:login|sign[ -]?in|account|admin|profiles?|members?|'
                      r'patients?|staff|people|private|checkout|auth|redirect|oauth)\b', re.I)
 _LIMIT = 3
@@ -54,9 +56,10 @@ def _credential(provider):
 
 def _post(endpoint, payload, key):
     # API endpoints are constants. Never follow a redirect with credentials.
+    headers = {'x-api-key': key} if endpoint == _PARALLEL else {'Authorization': 'Bearer ' + key}
     try:
         response = requests.post(endpoint, json=payload, timeout=(3, 12),
-                                 headers={'Authorization': 'Bearer ' + key},
+                                 headers=headers,
                                  allow_redirects=False)
         if response.status_code != 200:
             raise RuntimeError(f'Provider returned HTTP {response.status_code}.')
@@ -103,13 +106,19 @@ def _branch_pattern(parts):
                       + r'[, ]+' + re.escape(parts['zip']) + r'(?![\w-])', re.I)
 
 
-def _pages(results, name, domains):
+def _pages(results, name, domains, content_field='content'):
     brand = re.compile(r'(?<!\w)' + re.escape(name) + r'(?!\w)', re.I)
     allowed = {prefix + root for root in domains
                for prefix in ('', 'www.', 'locations.', 'stores.', 'branches.')}
     selected = {}
     for row in results[:5]:
         url, title = row.get('url'), row.get('title') or row.get('name')
+        if isinstance(url, str):
+            # Strip a single plain referral marker only. Never decode or follow its value.
+            base, _, query = url.partition('?')
+            if (re.fullmatch(r'ct-referrer=[a-zA-Z][a-zA-Z0-9_-]{0,31}', query)
+                    and not _UNSAFE.search(query) and not _PHONE.search(query)):
+                url = base
         if (not isinstance(url, str) or not isinstance(title, str) or len(title) > 180
                 or not brand.search(title) or _UNSAFE.search(title)
                 or re.search(r'[<>@\x00-\x1f]|permanently closed', title, re.I)
@@ -118,16 +127,25 @@ def _pages(results, name, domains):
                 or urlsplit(url).netloc.lower() not in allowed or _UNSAFE.search(url)
                 or '..' in url or _PHONE.search(url)):
             continue
-        selected.setdefault(url, (' '.join(title.split()), row.get('content')))
+        selected.setdefault(url, (' '.join(title.split()), row.get(content_field)))
         if len(selected) == _LIMIT:
             break
     return selected
+
+
+def _visible_phone(link):
+    # Both strings must independently be full NANP numbers. Ignore only country code 1.
+    if re.sub(r'\D', '', link[1])[-10:] == re.sub(r'\D', '', link[2])[-10:]:
+        return link[1]
+    return link[0]
 
 
 def _evidence(url, title, text, pattern):
     if not isinstance(text, str):
         return
     text = ' '.join(text[:100000].split())
+    text = re.sub(r', *([A-Z]{2})(?=[0-9]{5}(?:-[0-9]{4})?(?![\w-]))', r', \1 ', text)
+    text = _PHONE_LINK.sub(_visible_phone, text)
     hit = pattern.search(text)
     if not hit or re.search(r'\b(?:permanently closed|moved|former location|'
                             r'closed permanently)\b', text[max(0, hit.start()-90):hit.end()+90], re.I):
@@ -143,17 +161,21 @@ def _evidence(url, title, text, pattern):
                 address_match=True, review_required=True)
 
 
-def search(name, address, provider='tavily', *, independent=False):
+def search(name, address, provider='tavily', *, independent=False, official_domain=None):
     """Return review candidates. Only pass independent=True for a public storefront.
 
     No case data, Google-sourced fields, residential details or private contacts.
     A live call can incur provider charges. No automatic failover or persistence.
     """
     if provider not in _PROVIDERS:
-        raise ValueError('Choose tavily or linkup.')
+        raise ValueError('Choose tavily, linkup or parallel.')
     name, address, parts, domains = _inputs(name, address)
     if independent is not True:
         raise ValueError('Confirm independently sourced public storefront data first.')
+    if official_domain is not None:
+        if official_domain not in domains:
+            raise ValueError('Expected an approved brand domain.')
+        domains = [official_domain]
     key = _credential(provider)
     query = f'"{name}" "{address}" official store location phone'
     if provider == 'tavily':
@@ -167,6 +189,15 @@ def search(name, address, provider='tavily', *, independent=False):
             urls=list(pages), extract_depth='basic', format='text'), key)
         texts = {item['url']: item.get('raw_content') for item in extracts
                  if isinstance(item.get('url'), str) and item['url'] in pages}
+    elif provider == 'parallel':
+        # https://docs.parallel.ai/search/search-quickstart
+        # Indexed excerpts only. Never fetch, extract or retry a second page.
+        results = _post(_PARALLEL, dict(
+            objective='Find the official store page showing this exact US branch address and business phone.',
+            search_queries=[query], max_chars_total=10000,
+            advanced_settings=dict(max_results=5, source_policy=dict(include_domains=domains))), key)
+        pages = _pages(results, name, domains, 'excerpts')
+        texts = {url: pair[1] for url, pair in pages.items() if isinstance(pair[1], list)}
     else:
         results = _post('https://api.linkup.so/v1/search', dict(
             q=query, depth='standard', outputType='searchResults', maxResults=5,
@@ -176,15 +207,22 @@ def search(name, address, provider='tavily', *, independent=False):
     pattern = _branch_pattern(parts)
     rows = []
     for url, (title, _) in pages.items():
-        row = _evidence(url, title, texts.get(url), pattern)
-        if row:
-            rows.append(row)
+        # Never join disjoint excerpts into a synthetic branch/phone match.
+        chunks = texts.get(url, []) if provider == 'parallel' else [texts.get(url)]
+        for chunk in chunks[:20]:
+            row = _evidence(url, title, chunk, pattern)
+            if row:
+                rows.append(row)
     numbers = {re.sub(r'\D', '', r['phone'])[-10:] for r in rows if r['phone']}
     if len(numbers) > 1:
         for row in rows:
             row['phone'] = ''
             row['excerpt'] = pattern.search(row['excerpt'])[0]
-    return rows
+    unique = {}
+    for row in rows:
+        if row['url'] not in unique or not unique[row['url']]['phone']:
+            unique[row['url']] = row
+    return list(unique.values())
 
 
 def main(argv=None):

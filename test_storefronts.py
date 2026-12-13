@@ -64,6 +64,7 @@ class StorefrontTest(unittest.TestCase):
     def test_no_implicit_billing(self):
         for answers in ([POINT], [POINT, ""], [POINT, "1"], [POINT, "1", ""], [POINT, "1", "yes"]):
             self.session(answers, "tavily")
+            self.session(answers, "parallel")
         self.search.assert_not_called()
 
     def test_hide_website_credentials_and_query_strings(self):
@@ -87,7 +88,7 @@ class StorefrontTest(unittest.TestCase):
 
     def test_selection_sends_only_name_and_address_once(self):
         self.lookup.return_value.insert(0, dict(STORE, name="Other Store", source_url=STORE["source_url"]+"4"))
-        for provider, limit in (("linkup", 1), ("tavily", 2)):
+        for provider, limit in (("linkup", 1), ("tavily", 2), ("parallel", 1)):
             self.search.reset_mock()
             code, output = self.session([POINT, "2", "INDEPENDENT"], provider)
             self.assertEqual(code, 0)

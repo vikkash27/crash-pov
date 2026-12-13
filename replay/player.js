@@ -10,6 +10,9 @@
   let model, t=preview, view='driver', playing=false, fromPreview=true;
   let frameId=0, last=0, draft=false, applied='';
   let width=0, height=0;
+  const warnings=new Set();
+  const provenance={};
+  let relativeTurn=0;
 
   function buildEditor(){
     const options=Object.keys(directions).map(key=>'<option value="'+key+'">'+directions[key]+'</option>').join('');
@@ -26,14 +29,34 @@
   }
 
   function source(key,kind){
+    provenance[key]=kind;
     const info=$(key+'Source');
     info.textContent=kind;
     info.className=kind.toLowerCase();
     $(key).classList.toggle('assumedField',kind==='Assumed');
   }
-  function warn(text){
-    $('warning').textContent=text;
-    $('warning').hidden=!text;
+  function showWarnings(){
+    const messages=[...warnings];
+    if(fields.some(key=>provenance[key]==='Assumed'))messages.push('Check the highlighted assumptions.');
+    if(draft)messages.unshift('The preview still shows the previous settings. Apply your description to update it.');
+    $('warning').textContent=messages.join(' ');
+    $('warning').hidden=!messages.length;
+  }
+  function readWarnings(){
+    warnings.clear();
+    if(model.warning)warnings.add(model.warning);
+    const text=applied.toLowerCase().replace(/[–—−‑]/g,'-').replace(/[’‘]/g,"'").replace(/\s+/g,' ');
+    const noContact=/\b(?:near[ -]?miss\w*|close call|missed|avoided|(?:almost|nearly|narrowly) (?:an? )?(?:hit|struck|colli\w*|crash\w*|impact|touch\w*|clip\w*|rear[ -]?end\w*)|no (?:actual )?(?:contact|impact|collision|crash)|(?:never|not|didn't|didnt) (?:actually )?(?:touch(?:ed)?|hit|collide[d]?|crash(?:ed)?|ma(?:ke|de) contact)|without (?:touching|hitting|colliding|contact|making contact))\b/.test(text);
+    const unsupported=/perpendicular|unsupported|straight paths|stationary/i.test(model.warning) ||
+      /\b(?:rear[ -]?end\w*|from behind|head[ -]?on|side[ -]?swip\w*|turn\w*|roundabout|merg\w*|parked|brak\w*|stopped|overtak\w*|revers\w*)\b/.test(text);
+    if(noContact||unsupported){
+      const reason=noContact?'This sketch cannot show a near miss.':'This sketch cannot represent the described maneuver.';
+      warnings.add(reason+' The illustration forces contact between A’s front and B’s side at 0 s.');
+    }
+    // Preserve the relative turn only when the parser resolved both headings.
+    const compass='NESW';
+    relativeTurn=!model.assumed.includes('bDir')&&/\b(?:(?:from|out of) (?:my |our |the )?(?:left|right)|(?:left|right)[ -]to[ -](?:left|right))\b/.test(text)
+      ?(compass.indexOf(model.bDir)-compass.indexOf(model.aDir)+4)%4:0;
   }
   function syncGate(){
     const valid=$('aMph').validity.valid&&$('bMph').validity.valid;
@@ -50,15 +73,21 @@
     $('gate').classList.toggle('ready',accepted);
     $('reviewLink').hidden=accepted;
   }
-  function restrictHeading(){
+  function restrictHeading(changed){
     const vertical=key=>'NS'.includes(key);
     for(const option of $('bDir').options)option.disabled=vertical(option.value)===vertical(model.aDir);
-    if(vertical(model.aDir)!==vertical(model.bDir))return;
     const compass='NESW';
-    model.bDir=compass[(compass.indexOf(model.aDir)+1)%4];
+    const relative=changed==='aDir'&&provenance.bDir!=='Edited'&&/\b(?:left|right|side)\b/i.test(applied);
+    if(relative){
+      if(relativeTurn)model.bDir=compass[(compass.indexOf(model.aDir)+relativeTurn)%4];
+      warnings.add('A’s heading changed. Review B’s direction relative to A.');
+    }
+    if(vertical(model.aDir)===vertical(model.bDir)){
+      model.bDir=compass[(compass.indexOf(model.aDir)+1)%4];
+      warnings.add('B’s direction changed to keep the paths perpendicular. Check both headings.');
+    }else if(!relative)return;
     $('bDir').value=model.bDir;
     source('bDir','Assumed');
-    warn('B’s direction changed to keep the paths perpendicular. Check both headings.');
   }
   function apply(){
     pause();
@@ -70,13 +99,13 @@
       $(key).value=model[key];
       source(key,model.assumed.includes(key)?'Assumed':'Inferred');
     }
-    const extra=model.assumed.length?'Check the highlighted assumptions.':'';
-    warn([model.warning,extra].filter(Boolean).join(' '));
+    readWarnings();
     restrictHeading();
     restartPreview();
   }
   function restartPreview(){
     $('reviewed').checked=false;
+    showWarnings();
     fromPreview=true;
     t=preview;
     draw();
@@ -88,7 +117,8 @@
       if($(key).validity.valid)model[key]=$(key).valueAsNumber;
     }else{
       model[key]=$(key).value;
-      restrictHeading();
+      if(key==='bDir')relativeTurn=0;
+      restrictHeading(key);
     }
     source(key,'Edited');
     restartPreview();
@@ -98,7 +128,7 @@
     $('reviewed').checked=false;
     draft=$('description').value!==applied;
     for(const key of fields)$(key).disabled=draft;
-    warn(draft?'The preview still shows the previous settings. Apply your description to update it.':model.warning);
+    showWarnings();
     syncGate();
   }
 

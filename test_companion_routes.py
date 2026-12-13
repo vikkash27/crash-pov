@@ -160,13 +160,13 @@ class CompanionRoutes(TestCase):
             with self.subTest(override=override), self.assertRaises(ValueError):
                 self.post("/api/branch-check", **(self.branch | override))
         self.search.assert_not_called()
-        for provider in ("tavily", "linkup"):
+        for provider in ("tavily", "linkup", "parallel"):
             result = self.post("/api/branch-check", **dict(self.branch, provider=provider,
                                                            phone=self.google["phone"], notes="irrelevant"))
             self.assertEqual(result, {"results": self.search.return_value, "id": self.case.id})
         self.assertEqual(self.search.call_args_list, [
             call(self.shop["name"], self.shop["address"], provider=p, independent=True)
-            for p in ("tavily", "linkup")
+            for p in ("tavily", "linkup", "parallel")
         ])
 
     def test_replacement_case_cannot_reuse_previous_store_or_google_row(self):

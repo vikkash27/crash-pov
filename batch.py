@@ -109,7 +109,7 @@ def _metrics(state, places):
     }
     flags = []
     if places and (getattr(state.get("businesses"), "partial", False)
-                   or stages.get("businesses") == "partial"):
+                   or stages.get("businesses") == "partial" or state.get("businesses_partial") is True):
         flags.append("businesses_partial")
     if not state.get("detector", {}).get("ready"):
         flags.append("model_unavailable")
