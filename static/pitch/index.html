@@ -29,7 +29,7 @@
   <small class="credit">Illustrative aerial</small>
   <template>After a crash, who do you call before the footage disappears? We start with one location.</template>
 </section>
-<section class="split search" data-name="The call list" data-sec="14" aria-labelledby="t2" inert>
+<section class="split search" data-name="The call list" data-sec="13" aria-labelledby="t2" inert>
   <div class="copy">
     <h2 id="t2">The call list</h2>
     <p>Sightline found <strong>29 businesses</strong> within 100&nbsp;m of <strong>16th &amp; Mission</strong> in San Francisco.</p>
@@ -41,7 +41,7 @@
   </figure>
   <template>At 16th and Mission, we found 29 businesses within a hundred metres. Eleven listed a phone number, website and address. That gives Swans a starting list.</template>
 </section>
-<section class="photos" data-name="The source photos" data-sec="11" aria-labelledby="t3" inert>
+<section class="photos" data-name="The source photos" data-sec="9" aria-labelledby="t3" inert>
   <div class="map" role="img" aria-label="The saved Atlas map with numbered photo positions on 16th Street"></div>
   <div class="copy">
     <h2 id="t3"><em>14</em> source photos</h2>
@@ -54,9 +54,9 @@
     <figure><div class="sample station" role="img" aria-label="Northeast station entrance and surrounding street"></div><figcaption>12 &nbsp; Commons <span>2020</span></figcaption></figure>
   </div>
   <small class="credit">© OpenStreetMap contributors, OpenFreeMap, OpenMapTiles</small>
-  <template>We found fourteen photos from two sources. Each pin shows where someone took a picture. The newest photo is from 2020.</template>
+  <template>We found fourteen photos. The pins locate the photographers. Our newest photo here is from 2020.</template>
 </section>
-<section class="split inspect" data-name="Camera review" data-sec="13" aria-labelledby="t4" inert>
+<section class="split inspect" data-name="Camera review" data-sec="11" aria-labelledby="t4" inert>
   <figure>
     <div class="detail" role="img" aria-label="A possible camera on a pole near the station, highlighted by a model proposal"></div>
     <figcaption>Station entrance, December 2020 <span>Photo 12</span></figcaption>
@@ -66,9 +66,9 @@
     <p>The model flagged <strong>17 possible cameras</strong>, including streetlights. This pole alone can’t tell us who operates the device.</p>
     <p><em>0</em> verified camera addresses in this search.</p>
   </div>
-  <template>This fixture is on a pole. A nearby shop may have nothing to do with it. We kept all seventeen unverified suggestions out of the report.</template>
+  <template>This pole might hold a camera. It tells us nothing about ownership. All seventeen suggestions stayed out of the confirmed report.</template>
 </section>
-<section class="split angles" data-name="Possible views" data-sec="11" aria-labelledby="t5" inert>
+<section class="split angles" data-name="Possible views" data-sec="10" aria-labelledby="t5" inert>
   <div class="copy">
     <h2 id="t5">Which view?</h2>
     <p>Try a crossing in 3D. Could a camera on this corner see both cars?</p>
@@ -79,9 +79,9 @@
     <img src="assets/replay.png" data-animation="motion/replay.gif" alt="Illustrative 3D replay showing two assumed vehicle paths crossing at 16th and Mission.">
     <figcaption>Hypothetical crossing at 16th &amp; Mission <button class="motion" aria-pressed="false">Play clip</button></figcaption>
   </figure>
-  <template>Would a camera on that corner see both approaches? These hypothetical paths help us decide which angle to request.</template>
+  <template>Could a camera on that corner see both cars? These hypothetical paths help us decide which angle to request.</template>
 </section>
-<section class="split report" data-name="Training report" data-sec="12" aria-labelledby="t6" inert>
+<section class="split report" data-name="Training report" data-sec="10" aria-labelledby="t6" inert>
   <figure>
     <figcaption>Separate training example <span>Fictional address</span></figcaption>
     <div class="paper" role="img" aria-label="A sample report for fictional 428 Example Lane, linking two images and the reviewer's reason for the address match."></div>
@@ -91,27 +91,59 @@
     <p>A reviewer checked <strong>3 training images</strong> and rejected a lamp.</p>
     <p>Sightline grouped <em>2 approved views</em> at <em>1 address</em>. Each entry links to the source and explains the match.</p>
   </div>
-  <template>In a separate training case, we rejected a lamp and confirmed two views at one address. A colleague can check both sources in the report.</template>
+  <template>In this training case, we rejected one lamp and grouped two approved views at one address. Both sources stay attached.</template>
 </section>
-<section class="pilot" data-name="Next steps" data-sec="15" aria-labelledby="t7" inert>
+<section class="roadmap" data-name="What comes next" data-sec="13" aria-labelledby="t7" inert>
   <div class="copy">
-    <h2 id="t7">Next <em>steps</em></h2>
-    <p>A proposed pilot with Swans</p>
+    <div class="kicker">Working prototype</div>
+    <h2 id="t7">Built in<br><em>2 hours</em></h2>
+    <p>One crash pin gives Swans a call list, camera leads, a 3D preview and a report with sources.</p>
   </div>
-  <ol class="plan">
-    <li><span>01</span><div><h3>Test 10 closed cases</h3>
-      <p>Start with coordinates alone. Keep the known footage sources hidden until review.</p></div></li>
-    <li><span>02</span><div><h3>Rank the first calls</h3>
-      <p>Prioritise checked addresses and useful camera angles. Group repeat sightings.</p></div></li>
-    <li><span>03</span><div><h3>Compare with manual review</h3>
-      <p>Measure time to the first verified contact, missed sources and false matches.</p></div></li>
-  </ol>
-  <template>We propose a blind test with Swans on ten closed cases. We’d rank whom to call first, then compare our time, misses and false matches against manual review.</template>
+  <div class="future">
+    <h3>What we’d build next</h3>
+    <ol class="plan">
+      <li><span>01</span><div><h4>Check each lead across photos</h4>
+        <p>Group repeat sightings of the same fixture and flag conflicting addresses.</p></div></li>
+      <li><span>02</span><div><h4>Find more sources</h4>
+        <p>Check Caltrans traffic cameras and DeFlock’s map of plate readers. Verify who operates each device.</p></div></li>
+      <li><span>03</span><div><h4>Make the 3D view more realistic</h4>
+        <p>Use measured camera heights, lens angles and building shapes to test what could be visible.</p></div></li>
+    </ol>
+  </div>
+  <template>We built the search and review workflow in two hours. Next we’d cross-check sightings, connect public camera maps and calibrate the 3D view against real measurements.</template>
 </section>
-<section class="hero closing" data-name="Thank you" data-sec="6" aria-labelledby="t8" inert>
+<section class="beyond" data-name="Beyond the search" data-sec="11" aria-labelledby="t8" inert>
+  <div class="copy">
+    <div class="kicker">Longer term</div>
+    <h2 id="t8">One case<br><em>timeline</em></h2>
+    <p>Align authorised clips with incident reports. Track missing footage and send the reviewed file to Clio.</p>
+    <p class="expansion">The same workflow could help investigate falls and property damage.</p>
+  </div>
+  <figure class="timeline">
+    <figcaption><span>Proposed workflow</span><span>Illustrative case</span></figcaption>
+    <div class="time-head">
+      <div><span>Incident window</span><output id="clock" for="scrub">−05.0 s</output></div>
+      <button id="timelinePlay" type="button" aria-label="Pause timeline" title="Play or pause the example timeline">
+        <svg class="hold" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+        <svg class="go" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z"/></svg>
+      </button>
+    </div>
+    <div class="time-axis"><span>−5 s</span><b>Reported impact</b><span>+5 s</span></div>
+    <div class="lanes">
+      <div class="lane"><span>Dashcam</span><div class="clip first">Received</div></div>
+      <div class="lane"><span>Shop camera</span><div class="clip second">Received</div></div>
+      <div class="lane"><span>Bus camera</span><div class="clip missing">Requested</div></div>
+      <div class="time-cursor"></div>
+    </div>
+    <input id="scrub" type="range" aria-label="Seconds relative to reported impact" min="-5" max="5" step="0.1" value="-5">
+    <div class="time-caption"><span id="activeClips">1 clip at this time</span><span>1 request open</span></div>
+  </figure>
+  <template>Imagine seeing both clips at impact, spotting the missing bus footage and tracking that request from the same case file.</template>
+</section>
+<section class="hero closing" data-name="Thank you" data-sec="5" aria-labelledby="t9" inert>
   <div class="aerial"><img src="assets/junction.png" alt=""><div class="pin"><i></i></div></div>
   <div class="copy">
-    <h2 id="t8">Thank <em>you.</em></h2>
+    <h2 id="t9">Thank <em>you.</em></h2>
     <p>Which intersection should we try together?</p>
     <div class="actions">
       <a class="launch primary" href="/static/next/index.html" target="_blank" rel="noopener">Open Atlas <svg viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a>
@@ -119,7 +151,7 @@
     </div>
   </div>
   <small class="credit">Illustrative aerial</small>
-  <template>Thank you. Which intersection would you like to try?</template>
+  <template>Thank you. Which intersection should we try together?</template>
 </section>
 </main>
 <aside id="script" hidden>

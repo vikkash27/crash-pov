@@ -74,3 +74,15 @@ CC BY 2.0 · https://creativecommons.org/licenses/by/2.0/
 
 
 Map data © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), OpenFreeMap, OpenMapTiles. Images include thumbnail crops, magnification and proposal outlines. Adapted images retain their original licences. The aerial illustration was generated with AI. The training report uses simulated records.
+
+Proposed integrations
+The roadmap describes future work. Public map entries can suggest where to enquire. They do not provide access to a recording.
+
+DeFlock · Community mapping of plate readers using OpenStreetMap
+https://deflock.org/app
+Caltrans · Traffic camera inventory
+https://cwwp2.dot.ca.gov/documentation/cctv/cctv.htm
+Clio Manage · Authorised access to matter records
+https://docs.developers.clio.com/api-docs/clio-manage/permissions/
+
+The case timeline uses fictional clips and timings to illustrate the proposed workflow.

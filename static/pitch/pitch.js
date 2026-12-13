@@ -10,6 +10,52 @@ let auto = false;
 let timer;
 let touch;
 let silent = reduced.matches;
+
+// The tracks are illustrative. The received clips span −5…+2.6 and −2.6…+5 s.
+const timeline = $('.timeline');
+const scrub = $('#scrub');
+const playTimeline = $('#timelinePlay');
+let clockFrame, lastTick, elapsed;
+function drawTime(seconds) {
+  elapsed = seconds;
+  const rounded = Math.round(seconds * 10) / 10;
+  scrub.value = String(rounded);
+  timeline.style.setProperty('--t', (seconds+5)*10+'%');
+  $('#clock').textContent = (rounded<0?'−':rounded>0?'+':'')+Math.abs(rounded).toFixed(1)+' s';
+  scrub.setAttribute('aria-valuetext', rounded===0 ? 'Reported impact' :
+    Math.abs(rounded).toFixed(1)+' seconds '+(rounded<0?'before':'after')+' reported impact');
+  $('.clip.first').classList.toggle('in-time',rounded<=2.6);
+  $('.clip.second').classList.toggle('in-time',rounded>=-2.6);
+  $('#activeClips').textContent = Math.abs(rounded)<=2.6 ? '2 clips at this time' : '1 clip at this time';
+}
+function pauseTimeline() {
+  cancelAnimationFrame(clockFrame);
+  clockFrame = null;
+  playTimeline.setAttribute('aria-label','Play timeline');
+}
+function runTimeline() {
+  pauseTimeline();
+  if (elapsed>=5) drawTime(-5);
+  lastTick = performance.now();
+  playTimeline.setAttribute('aria-label','Pause timeline');
+  function tick(now) {
+    if (document.hidden || !timeline.closest('section').classList.contains('active')) return pauseTimeline();
+    drawTime(Math.min(5,elapsed+Math.max(0,now-lastTick)/1000));
+    lastTick=now;
+    if(elapsed>=5) pauseTimeline();
+    else clockFrame=requestAnimationFrame(tick);
+  }
+  clockFrame=requestAnimationFrame(tick);
+}
+function syncTimeline() {
+  pauseTimeline();
+  if (!slides[current]?.contains(timeline)) return;
+  drawTime(reduced.matches?0:-5);
+  if(!reduced.matches && !document.hidden) runTimeline();
+}
+scrub.oninput=()=>{stop();pauseTimeline();drawTime(Number(scrub.value))};
+playTimeline.onclick=()=>{stop();if(clockFrame!=null)pauseTimeline();else runTimeline()};
+
 function setFilm(img, moving) {
   const button = img.closest('figure').querySelector('button');
   const url = moving ? img.dataset.animation : img.dataset.still;
@@ -38,6 +84,7 @@ function syncFilms() {
 reduced.addEventListener('change', () => {
   silent = reduced.matches;
   syncFilms();
+  syncTimeline();
 });
 const steps = slides.map((slide, i) => {
   slide.setAttribute('aria-roledescription','slide');
@@ -74,6 +121,7 @@ function show(i) {
     steps[n].classList.toggle('running',on && auto);
   });
   syncFilms();
+  syncTimeline();
   $('#prev').disabled = !current;
   $('#next').setAttribute('aria-label',current === last ? 'Restart presentation' : 'Next slide');
   $('#next').title = current === last ? 'Return to start' : 'Next slide (→ or Space)';
@@ -119,6 +167,7 @@ $('#notes').onclick = toggleNotes;
 $('#dismiss').onclick = () => { toggleNotes(); $('#notes').focus(); };
 full.onclick = fullscreen;
 document.addEventListener('keydown',event => {
+  if (event.target === scrub && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === ' ' && event.target.closest('button,a') && event.target.matches(':focus-visible')) return;
   switch(event.key.toLowerCase()) {
@@ -135,10 +184,10 @@ document.addEventListener('keydown',event => {
   event.preventDefault();
 });
 document.addEventListener('visibilitychange',() => {
-  if (document.hidden) stop();
+  if (document.hidden) { stop(); pauseTimeline(); }
   syncFilms();
 });
-$('main').addEventListener('touchstart',e => {touch = e.touches.length === 1 ? e.touches[0] : null;},{passive:true});
+$('main').addEventListener('touchstart',e => {touch = e.target !== scrub && e.touches.length === 1 ? e.touches[0] : null;},{passive:true});
 $('main').addEventListener('touchend',e => {
   if (!touch) return;
   const dx = e.changedTouches[0].clientX - touch.clientX;
