@@ -2,6 +2,7 @@
 
 Providers and the detector are replaced with local fakes. Nothing here touches the network.
 """
+import hashlib
 import http.client
 import json
 import threading
@@ -203,6 +204,10 @@ class LiveCase(unittest.TestCase):
                  proposals_pending=2, manual_additions=1, manual_confirmed=0, premises_confirmed=1,
                  address_candidates=1, businesses=1, businesses_complete=0, running=False,
                  detector="Fake detector"))
+        self.assertEqual({k: summary[k] for k in ("premises_reportable", "findings_reportable",
+                                                  "refined_additions", "refined_confirmed")},
+                         dict(premises_reportable=1, findings_reportable=html.count("<section>"),
+                              refined_additions=0, refined_confirmed=0))
         self.assertIsNotNone(summary["first_proposal_seconds"])
         published = json.dumps(summary)
         for private in (ADDRESS, "Main St", "Dome camera", "Test Cafe", str(LAT), str(LNG), "example.org"):
@@ -350,6 +355,51 @@ class Service(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(html.count(b"<section>"), 1)
         self.assertIn(ADDRESS.encode(), html)
+
+    def test_refined_crop_keeps_the_model_origin_and_prints_once(self):
+        self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))
+        state = self.finished()
+        frame = state["frames"][0]
+        proposal = frame["detections"][0]
+        mark = dict(run_id=state["id"], frame_id=frame["id"], box=[12, 12, 48, 48])
+        status, state = self.call("POST", "/api/mark", dict(mark, refined_from=proposal["id"]))
+        self.assertEqual(status, 200)
+        refined = state["frames"][0]["detections"][-1]
+        self.assertEqual((refined["model"], refined["refined_from"], refined["proposed_by"]),
+                         ("Manual", proposal["id"], "Fake detector"))
+        self.assertEqual((state["counts"]["manual"], state["counts"]["pending"]), (1, 3))
+        for bad in ("unknown", refined["id"]):
+            status, answer = self.call("POST", "/api/mark", dict(mark, refined_from=bad))
+            self.assertEqual(status, 400, bad)
+            self.assertIn("error", answer)
+        for detection in (proposal, refined):
+            status, state = self.call("POST", "/api/review", dict(
+                run_id=state["id"], frame_id=frame["id"], detection_id=detection["id"], status="confirmed",
+                address=ADDRESS, proof="Camera above the door numbered 123."))
+            self.assertEqual(status, 200)
+        self.assertEqual((state["counts"]["confirmed"], len(state["frames"][0]["detections"])), (2, 3))
+        status, html = self.call("GET", "/api/report?run_id=" + state["id"])
+        self.assertEqual((status, html.count(b"<section>")), (200, 1))
+        self.assertEqual(html.count("Model suggestion · Fake detector · Reviewer refined and confirmed".encode()), 1)
+        self.assertNotIn(b"Reviewer confirmed", html)
+        status, summary = self.call("GET", "/api/summary?run_id=" + state["id"])
+        self.assertEqual({k: summary[k] for k in ("proposals_confirmed", "manual_confirmed", "refined_additions",
+                                                  "refined_confirmed", "premises_reportable", "findings_reportable")},
+                         dict(proposals_confirmed=1, manual_confirmed=1, refined_additions=1, refined_confirmed=1,
+                              premises_reportable=1, findings_reportable=1))
+        # The manifest lists exactly what printed, hashes the served bytes and carries no case details.
+        status, manifest = self.call("GET", "/api/manifest?run_id=" + state["id"])
+        self.assertEqual((status, len(manifest["images"]), manifest["missing"]), (200, 1, []))
+        entry = manifest["images"][0]
+        status, served = self.call("GET", f"/image/{state['id']}/{frame['id']}.jpg")
+        self.assertEqual((entry["sha256"], entry["bytes"]), (hashlib.sha256(served).hexdigest(), len(served)))
+        self.assertEqual([(f["id"], f["origin"], f["proposed_by"]) for f in entry["findings"]],
+                         [(refined["id"], "refined", "Fake detector")])
+        dumped = json.dumps(manifest)
+        for private in (ADDRESS, "door numbered 123", str(LAT), str(LNG)):
+            self.assertNotIn(private, dumped)
+        self.assertEqual(self.call("GET", "/api/manifest?run_id=0000000000000000")[0], 400)
+        self.assertEqual(self.call("GET", "/api/manifest")[0], 400)
 
     def test_stale_run_id_is_refused_and_changes_nothing(self):
         self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))

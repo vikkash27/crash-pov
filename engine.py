@@ -394,8 +394,18 @@ class Case:
                 if len(frame["detections"]) >= 60:
                     raise ValueError("Review the existing proposals first.")
                 box = box_pixels(data.get("box"),frame["width"],frame["height"])
+                origin = {}
+                if data.get("refined_from") not in (None, ""):
+                    source = next((d for d in frame["detections"] if d["id"] == data["refined_from"]),None)
+                    if not source:
+                        raise ValueError("Refine a proposal in this image.")
+                    if source.get("refined_from"):
+                        raise ValueError("Refine the original proposal, not a refinement.")
+                    # Still a reviewer mark, but the report credits whoever proposed the camera.
+                    origin = dict(refined_from=source["id"],
+                                  proposed_by="" if source["model"] == "Manual" else source["model"])
                 frame["detections"].append(dict(id=uid(), box=box, score=None, label="Manual selection",
-                    model="Manual", status="pending", address="", proof=""))
+                    model="Manual", status="pending", address="", proof="", **origin))
                 return
             det = next((d for d in frame["detections"] if d["id"] == data.get("detection_id")),None)
             state = data.get("status")
@@ -430,7 +440,11 @@ class Case:
         state = self.snapshot()
         found = [d for f in state["frames"] for d in f["detections"]]
         model = [d for d in found if d["model"] != "Manual"]
+        # Manual counts every reviewer-drawn mark, so refinements of a proposal are included there too.
         manual = [d for d in found if d["model"] == "Manual"]
+        refined = [d for d in found if d.get("refined_from")]
+        # The report's own filter, so these two always equal what the printed page shows.
+        printed = report.reportable(state, self.images.copy())
         tally = lambda rows, status: sum(d["status"] == status for d in rows)
         premises = {report.canonical(d["address"]) for d in found if d["status"] == "confirmed"}
         return dict(run_id=state["id"], mode=state["mode"], running=state["running"], stages=state["stages"],
@@ -441,7 +455,10 @@ class Case:
                     proposals=len(model), proposals_confirmed=tally(model, "confirmed"),
                     proposals_rejected=tally(model, "rejected"), proposals_pending=tally(model, "pending"),
                     manual_additions=len(manual), manual_confirmed=tally(manual, "confirmed"),
-                    premises_confirmed=len(premises), address_candidates=len(state["addresses"]),
+                    refined_additions=len(refined), refined_confirmed=tally(refined, "confirmed"),
+                    premises_confirmed=len(premises),
+                    premises_reportable=len({report.canonical(d["address"]) for _, d in printed}),
+                    findings_reportable=len(printed), address_candidates=len(state["addresses"]),
                     businesses=len(state["businesses"]),
                     businesses_complete=sum(bool(b.get("complete")) for b in state["businesses"]),
                     businesses_partial=state["businesses_partial"], addresses_partial=state["addresses_partial"],

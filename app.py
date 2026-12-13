@@ -13,6 +13,7 @@ import report
 import public_sources
 import companion_routes
 import immersive
+import evidence_manifest
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -74,6 +75,12 @@ class Handler(BaseHTTPRequestHandler):
                 with run.lock:
                     state, images = run.snapshot(), run.images.copy()
                 return self.send(report.render(state,images),"text/html; charset=utf-8")
+            if path == "/api/manifest":
+                # Local record of the served bytes behind the report. No coordinates, addresses or notes.
+                run = app.current(args.get("run_id",""))
+                with run.lock:
+                    state, images = run.snapshot(), run.images.copy()
+                return self.send(evidence_manifest.build(state["id"],report.reportable(state,images),images))
             match = re.fullmatch(r"/image/([0-9a-f]{16})/([0-9a-f]{16})(-small)?\.jpg",path)
             if match:
                 rid, fid, small = match.groups()
