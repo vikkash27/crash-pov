@@ -243,7 +243,9 @@ class Case:
                     self.message("No address candidates returned. Manually check the street number and postal address.")
             elif self.engine.contacts:
                 self.biz = businesses.lookup(self.lat, self.lng)
-                if not self.biz:
+                if getattr(self.biz, "partial", False):
+                    self.message("Business coverage is partial. A contact search failed, so nearby businesses may be missing.")
+                elif not self.biz:
                     self.message("No nearby businesses returned for this search.")
             else:
                 self.message("Contact lookup is disabled for this session.")
@@ -440,6 +442,7 @@ class Case:
                     premises_confirmed=len(premises), address_candidates=len(state["addresses"]),
                     businesses=len(state["businesses"]),
                     businesses_complete=sum(bool(b.get("complete")) for b in state["businesses"]),
+                    businesses_partial=state["businesses_partial"],
                     notices=len(state["messages"]))
 
     def snapshot(self):
@@ -454,5 +457,6 @@ class Case:
                           manual=sum(d["model"]=="Manual" for d in detections))
             return dict(id=self.id,mode=self.mode,lat=self.lat,lng=self.lng,stages=self.stages.copy(),
                         elapsed=round(time.monotonic()-self.t0,2) if running else self.elapsed,
-                        running=running,detector=self.engine.info,frames=frames,businesses=self.biz,
+                        running=running,detector=self.engine.info,frames=frames,businesses=list(self.biz),
+                        businesses_partial=bool(getattr(self.biz, "partial", False)),
                         addresses=self.addr,counts=counts,times=self.times.copy(),messages=list(self.messages))

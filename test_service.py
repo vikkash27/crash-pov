@@ -108,6 +108,21 @@ class LiveCase(unittest.TestCase):
         self.assertEqual(state["businesses"], [])
         self.assertTrue(any("Business lookup unavailable" in m for m in state["messages"]))
 
+    def test_partial_contacts_are_flagged_not_reported_as_complete_coverage(self):
+        class Rows(list):
+            partial = True
+        for rows in (Rows([dict(name="Test Cafe", complete=True)]), Rows()):
+            run, state = self.live(businesses=lambda lat, lng, rows=rows: rows)
+            self.assertEqual(state["stages"]["businesses"], "done")
+            self.assertIs(state["businesses_partial"], True)
+            self.assertIs(run.summary()["businesses_partial"], True)
+            self.assertEqual(len(state["businesses"]), len(rows))
+            self.assertTrue(any("Business coverage is partial" in m for m in state["messages"]))
+            self.assertFalse(any("No nearby businesses" in m for m in state["messages"]))
+            json.dumps(state)
+        run, state = self.live()
+        self.assertIs(state["businesses_partial"], False)
+
     def test_disabled_contacts_make_no_lookup(self):
         lookup = mock.Mock(return_value=[])
         run, state = self.live(businesses=lookup, contacts=False)
