@@ -1,0 +1,63 @@
+"""No credentials, external requests or real case material needed."""
+from unittest import TestCase
+from unittest.mock import patch
+from PIL import Image
+from engine import Case, Engine, box_pixels, coordinates, postal
+import report
+
+
+class CaseReview(TestCase):
+    def setUp(self):
+        self.app = Engine(model="manual", contacts=False)
+        run = self.app.active = self.run_case = Case(self.app, "live", 40.0, -70.0)
+        self.addr = "100 Main St, Boston, MA 02110"
+        run.addr = [dict(address=self.addr, source="Local addresses",
+                         source_url="https://example.org/public", complete=True)]
+        self.frame = run.add(dict(image=Image.new("RGB", (100, 50)), source="Public upload",
+                                  source_url="https://example.org/view",license="CC0",credit="Mock"))
+        run.decide(dict(frame_id=self.frame, box=[10, 10, 30, 40]), mark=True)
+        d = run.frames[self.frame]["detections"][0]
+        self.info = dict(frame_id=self.frame,detection_id=d["id"],status="confirmed",
+                         address=self.addr,proof="The sign and street number match.")
+
+    def test_requires_address_and_proof(self):
+        for field in ("address","proof"):
+            with self.assertRaises(ValueError):
+                self.run_case.decide(self.info | {field:""})
+        self.run_case.mode = "sample"
+        with self.assertRaises(ValueError):
+            self.run_case.decide(self.info)
+
+    def test_only_supported_coordinates_and_bounds(self):
+        for invalid in [(None,12),(True,1),(-91,155),("nan",0),(45,181)]:
+            with self.assertRaises(ValueError):
+                coordinates(*invalid)
+        for invalid in ([1,2,3,4],[100,90,200,200],[-10,0,4,50]):
+            with self.assertRaises(ValueError):
+                box_pixels(invalid,100,50)
+        self.assertTrue(postal(self.addr))
+        self.assertFalse(postal("123 Unknown St"))
+
+    @patch('westkite.check')
+    def test_never_send_free_text_or_duplicate(self, provider):
+        run = self.run_case
+        provider.return_value = {"status":"street_match","source_url":"https://app.westkite.com/properties/demo"}
+        run.decide(self.info | {"address":"122 Main St, Boston, MA 02110"})
+        provider.assert_not_called()
+        run.decide(self.info)
+        run.decide(self.info)
+        provider.assert_called_once_with(self.addr)
+        rendered = report.render(run.snapshot(),run.images)
+        self.assertIn("West Kite street match", rendered)
+        self.assertIn("Reviewer marked", rendered)
+        run.decide(self.info | {"status":"rejected"})
+        self.assertNotIn("street match",report.render(run.snapshot(),run.images))
+        with self.assertRaises(ValueError):
+            run.verify_property("Other addresses are not part of this case")
+
+    def test_stale_run(self):
+        with self.assertRaises(ValueError):
+            self.app.current("another-case")
+        self.run_case.cancel.set()
+        with self.assertRaises(ValueError):
+            self.run_case.verify_property(self.addr)

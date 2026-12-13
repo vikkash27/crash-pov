@@ -152,6 +152,15 @@ def _finding(index, ref, size, box, frame, item):
     date = _text(frame.get("date")) or "Capture date unknown"
     address_source = item.get("address_source")
     address_link = (_link(item.get("address_url"), address_source) if address_source else "Reviewer")
+    if "OpenStreetMap" in (address_source or ""):
+        address_link += ' · ' + _link('https://www.openstreetmap.org/copyright', 'ODbL')
+    check = item.get("property_check") or {}
+    if check.get("status") == "street_match":
+        address_link += ' · ' + _link(check.get("source_url"), "West Kite street match (ZIP and unit unchecked)")
+    elif check.get("status") == "no_exact_match":
+        address_link += " · No exact West Kite match. Check the original public record."
+    elif check.get("status") == "unavailable":
+        address_link += " · West Kite unavailable"
     return f"""
     <section>{_views(ref, size, box, index)}
       <div>

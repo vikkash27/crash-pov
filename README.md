@@ -28,3 +28,13 @@ For business contacts only, copy `.env.example` to `.env.local` if absent and se
 4. Check the separate business list against its sources. Contact completeness measures field presence only. Cases, credentials and contact results stay out of Git. Use only public, permitted photos. This is a local prototype, not a public hosting configuration.
 
 Run `python -m unittest discover -v` for offline tests. The UI uses plain JS, CSS and HTML in `static/` with no Node build step. Keep changes on your own branch and post your handoff to the linked issue.
+
+### Property and public traffic sources
+
+For optional [West Kite property matching](https://westkite.com/docs/api/search), set `WESTKITE_API_KEY` in the server environment or in your local `.env.local`. On confirmation of a selected public address, Sightline sends that address alone to the free search endpoint with a $0 cost cap. The printable report notes only unambiguous exact street, city and state matches or a failed cross-check. West Kite cannot establish the ZIP, unit, camera ownership or recording status. No free-form notes, owner searches or Google results are sent. If the key is missing, review continues without this feature. To test the provider in isolation, run `python westkite.py "500 Howard St, San Francisco, CA 94105"`.
+
+Open the [local public traffic directory](http://127.0.0.1:8765/public-sources) for official New York City, California and Iowa viewers and retention policies. These links are separate from the case report. The app does not log into, capture or archive traffic or private feeds.
+
+For UI integration, `GET /api/public-sources?run_id=…` returns a `sources` array, and `POST /api/verify-property` accepts `run_id` and a matching `address` from this case's public address suggestions. Repeated successful lookups are reused in memory for this case only. The service listens only on loopback.
+
+Run `python evaluate.py --set holdout` to reproduce the independent detector measurements in [the brief](TEAM_BRIEF.md).

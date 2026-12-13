@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from engine import ROOT, Engine, load_upload
 import report
+import public_sources
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -48,6 +49,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(asset.read_bytes(),mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
             if path == "/api/state":
                 return self.send(app.current().snapshot())
+            if path == "/public-sources":
+                return self.send(public_sources.render(app.current().snapshot()),"text/html; charset=utf-8")
+            if path == "/api/public-sources":
+                run = app.current(args.get("run_id"))
+                return self.send({"sources":public_sources.directory(run.snapshot())})
             if path == "/api/addresses":
                 return self.send(dict(addresses=app.current().ranked(args.get("frame_id"))))
             if path == "/api/report":
@@ -73,6 +79,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(app.start("live",body.get("lat"),body.get("lng")).snapshot())
             if path == "/api/sample":
                 return self.send(app.start("sample").snapshot())
+            if path == "/api/verify-property":
+                run = app.current(body.get("run_id") or "")
+                return self.send(run.verify_property(body.get("address")))
             if path in ("/api/mark","/api/review","/api/upload"):
                 run = app.current(body.get("run_id") or "")
                 if path == "/api/upload":

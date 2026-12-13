@@ -9,7 +9,6 @@ import io
 import json
 import logging
 import math
-import os
 import queue
 import re
 import threading
@@ -23,6 +22,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 import addresses
 import businesses
+import westkite
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger("sightline")
@@ -184,6 +184,7 @@ class Case:
         self.frames, self.images, self.thumbs = {}, {}, {}
         self.addr, self.biz, self.messages = [], [], []
         self.seen = set()
+        self.property_checks = {}
         self.times = {}
         self.jobs = queue.Queue()
         self.upload_count = 0
@@ -351,6 +352,21 @@ class Case:
                 return self.addr[:10]
             return addresses.rank(self.addr,frame["lat"],frame["lng"],frame.get("heading"))
 
+    def verify_property(self, address):
+        """Send only a selected, independent, public candidate, never arbitrary user notes."""
+        with self.lock:
+            if self.mode != "live" or self.cancel.is_set():
+                raise ValueError("Use a current live case.")
+            if not any(row["address"] == address for row in self.addr):
+                raise ValueError("Choose an address from the public records first.")
+            if address in self.property_checks:
+                return self.property_checks[address]
+        outcome = westkite.check(address)
+        if outcome["status"] in ("street_match", "no_exact_match"):
+            with self.lock:
+                self.property_checks[address] = outcome
+        return outcome
+
     def decide(self, data, mark=False):
         with self.lock:
             frame = self.frames.get(data.get("frame_id"))
@@ -377,8 +393,14 @@ class Case:
                 if len(proof)<5:
                     raise ValueError("Describe what links the visible camera to this address.")
             tag = next((a for a in self.addr if a["address"]==address),{})
+            det.pop("property_check",None)
             det.update(status=state, address=address, proof=proof, address_source=tag.get("source","Reviewer"),
                        address_url=clean_url(tag.get("source_url")))
+        if state == "confirmed" and tag:
+            result = self.verify_property(address)
+            with self.lock:
+                if det["status"] == state and det["address"] == address:
+                    det["property_check"] = result
 
     def snapshot(self):
         with self.lock:
