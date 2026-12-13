@@ -4,6 +4,27 @@
 import { store } from './store.js';
 
 const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The local server drops a connection now and then; retry once so one lost request never blanks the page.
+async function load(path) {
+  try { return await import(path); }
+  catch (e) { await sleep(200); return import(path + '?retry=' + Date.now()); }
+}
+// Stylesheets are added one at a time; a missing one is skipped quietly.
+async function styles(names) {
+  for (const name of names) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ok = await new Promise(done => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = name + '.css' + (attempt ? '?retry=' + Date.now() : '');
+        link.onload = () => done(true); link.onerror = () => { link.remove(); done(false); };
+        document.head.append(link);
+      });
+      if (ok) break;
+      await sleep(150);
+    }
+  }
+}
 const views = { atlas: './atlas.js', evidence: './evidence.js', businesses: './businesses.js' };
 const nullScene = { setMode() {}, setTarget() {}, setMarkers() {}, project() { return null; }, onFrame() { return () => {}; }, flyIn() { return Promise.resolve(); }, resize() {}, destroy() {} };
 let scene = nullScene, unmount = null, mode = 'earth';
@@ -57,7 +78,7 @@ async function route() {
   if (unmount) { try { unmount(); } catch (e) { console.warn(e); } unmount = null; }
   const root = $('view'); root.textContent = '';
   try {
-    const mod = await import(views[key]);
+    const mod = await load(views[key]);
     unmount = mod.mount(root, ctx, location.hash.slice(1).split('/').slice(1)) || null;
   } catch (e) {
     console.error(e);
@@ -65,19 +86,29 @@ async function route() {
   }
 }
 
+async function loadScene() {
+  try {
+    const mod = await load('./scene.js');
+    scene = mod.createScene($('scene'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }) || nullScene;
+    setMode(mode, false);
+    sync();
+    route(); // remount so the view subscribes to the real scene
+  } catch (e) { console.warn('Scene unavailable, continuing without it.', e); }
+}
+
 async function boot() {
   for (const b of document.querySelectorAll('.modes button')) b.onclick = () => setMode(b.dataset.mode);
-  try {
-    const mod = await import('./scene.js');
-    scene = mod.createScene($('scene'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }) || nullScene;
-  } catch (e) { console.warn('Scene unavailable, continuing without it.', e); }
   addEventListener('resize', () => { try { scene.resize(); } catch (e) {} });
   store.on(sync);
   addEventListener('hashchange', route);
-  try { await store.refresh(); } catch (e) { console.warn(e); }
+  await styles(['atlas', 'sheet', 'businesses', 'viewfinder']);
+  for (let attempt = 0; attempt < 3 && !store.state; attempt++) {
+    try { await store.refresh(); } catch (e) { console.warn(e); await sleep(250); }
+  }
   if (store.state && store.state.running) store.poll();
   setMode(store.point() ? 'street' : 'earth', false);
   sync();
-  route();
+  await route();
+  loadScene();
 }
 boot();

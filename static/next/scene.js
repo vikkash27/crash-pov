@@ -36,7 +36,7 @@ function globe() {
     const lat = row * .4 * rad;
     for (let i = 0; i < runs.length; i += 2) {
       for (let j = runs[i]; j <= runs[i + 1]; j++) {
-        vertex(dots, sphere(lat, j * .4 * rad / cos(lat)), [158, 157, 152], 1.45);
+        vertex(dots, sphere(lat, j * .4 * rad / cos(lat)), [148, 147, 142], 1.7);
       }
     }
   }
@@ -44,20 +44,25 @@ function globe() {
 }
 
 // East, north and elevation in metres. Rotate the street grid, never the compass.
-function city(lat, lng, markers) {
+function city(lat, lng, markers, polygons = null) {
   let seed = Math.round(lat * 1e6) ^ Math.imul(Math.round(lng * 1e6), 2654435761);
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
   const faces = [], edges = [], lights = [], lots = [];
-  const angle = (.5 + random() * .22), c = cos(angle), s = sin(angle);
+  const angle = .47 + random() * .18, c = cos(angle), s = sin(angle);
   const point = (x, y, z) => [x * c + y * s, y * c - x * s, z];
   function line(a, b, color) {
+    if (polygons) return;
     vertex(edges, a, color);
     vertex(edges, b, color);
   }
   function quad(a, b, d, e, color) {
+    if (polygons) {
+      polygons.push({ points:[a,b,d,e], fill:'rgb(' + color.join(',') + ')' });
+      return;
+    }
     for (const p of [a, b, d, a, d, e]) vertex(faces, p, color);
   }
   function corners(x, y, w, h, z) {
@@ -67,6 +72,14 @@ function city(lat, lng, markers) {
     rect.forEach((p, i) => line(p, rect[(i+1)%4], color));
   }
 
+  // Only the two through streets have centre markings. Keep the junction clear.
+  for (let d = 7; d < 450; d += 9) {
+    for (const sign of [-1, 1]) {
+      const a = sign * d, b = sign * (d + 3.5);
+      line(point(a,0,0), point(b,0,0), [42,42,43]);
+      line(point(0,a,0), point(0,b,0), [42,42,43]);
+    }
+  }
   const pitch = 36;
   for (let i = -14; i < 14; i++) {
     for (let j = -14; j < 14; j++) {
@@ -75,7 +88,9 @@ function city(lat, lng, markers) {
       outline(corners(x,y,14,14,0), [34,34,36]);
       if (random() < .12) continue;
       const w = 8 + random()*5, h = 7 + random()*6;
-      const z = 5 + Math.floor(random() ** 2 * (hypot(x,y) < 60 ? 4 : 10)) * 3;
+      const near = hypot(x,y) < 60;
+      const z = 5 + Math.floor(random() ** 2 * (near ? 5 : 10)) * 3;
+      if (i === 0 && j === -1) continue;
       lots.push({ x, y, w, h, z });
     }
   }
@@ -92,6 +107,8 @@ function city(lat, lng, markers) {
     }
     selected.add(nearest);
   }
+  // Canvas 2D needs painter's order. WebGL uses the depth buffer.
+  if (polygons) lots.sort((a,b) => (b.y-a.y)*c - (b.x-a.x)*s);
   for (const lot of lots) {
     const { x,y,w,h,z } = lot;
     const active = selected.has(lot);
@@ -101,13 +118,14 @@ function city(lat, lng, markers) {
     quad(base[1],base[2],roof[2],roof[1], active ? [79,52,22] : [14,14,16]);
     const g = 23 + random()*5;
     quad(...roof, active ? [177,118,43] : [g,g,g+3]);
+    if (polygons) continue;
     outline(roof, active ? amber : [67,67,70]);
     for (let k=0; k<3; k++) line(base[k],roof[k],active ? amber : [39,39,42]);
     if (random() < .68) outline(corners(x,y,w*.48,h*.4,z), active ? amber : [44,44,47]);
     for (let level=2.6; level<z-1; level+=3.4) {
       for (let k=-2; k<=2; k++) {
-        if (random() < .065) vertex(lights,point(x+k*w/3,y-h,level),[147,124,89],1.7);
-        if (random() < .045) vertex(lights,point(x+w,y+k*h/3,level),[130,111,84],1.6);
+        if (random() < .065) vertex(lights,point(x+k*w/3,y-h,level),[158,136,103],2.2);
+        if (random() < .045) vertex(lights,point(x+w,y+k*h/3,level),[140,120,94],2);
       }
     }
   }
@@ -137,7 +155,7 @@ const fragmentShader = `
 precision highp float;
 uniform vec2 viewport, center;
 uniform float scale, ratio, opacity, tilt;
-uniform bool screen, earth, roundPoint;
+uniform bool screen, earth, roundPoint, locator;
 varying vec4 ink;
 void main() {
   vec2 pixel = gl_FragCoord.xy/ratio;
@@ -152,18 +170,35 @@ void main() {
     float shade = .035+.035*light+.075*pow(min(r,1.),5.)*(.2+light);
     shade += (.14+.25*light)*exp(-abs(d)*.92);
     float alpha = 1.-smoothstep(0.,1.5,d);
+    // Fine graduations sit outside the limb, with a longer mark at each 30°.
+    if (d > 5. && d < 18.) {
+      float angle = atan(v.y,v.x);
+      float tick = abs(sin(60.*angle))*scale/60.;
+      bool major = cos(12.*angle) > .999;
+      alpha = (major ? .5 : .22)*(1.-smoothstep(.08,.85,tick));
+      alpha *= smoothstep(5.,6.,d)*(1.-smoothstep(major ? 16. : 9.,17.,d));
+      shade = .82;
+    }
     gl_FragColor = vec4(vec3(shade),opacity*alpha);
   } else if (screen) {
     vec2 q = v/vec2(1.,tilt);
     float r = length(q);
     float d = (r-100.)*scale;
+    if (d < -2. || d > 4.*scale+2.) discard;
     float dash = smoothstep(-.2,.2,sin(128.*atan(q.y,q.x)));
+    d /= length(normalize(q)/vec2(1.,tilt));
     float line = .83*(1.-smoothstep(.26,1.35,abs(d)));
-    line += .36*dash*(1.-smoothstep(.18,1.15,abs(d-4.*scale)));
+    float outer = (r-104.)*scale/length(normalize(q)/vec2(1.,tilt));
+    line += .32*dash*(1.-smoothstep(.18,1.15,abs(outer)));
     gl_FragColor = vec4(vec3(.94,.94,.91),line*opacity);
   } else {
     float alpha = ink.a;
-    if (roundPoint) alpha *= 1.-smoothstep(.30,.50,length(gl_PointCoord-.5));
+    if (locator) {
+      float d = length(gl_PointCoord-.5)*44.;
+      alpha *= 1.-smoothstep(3.6,4.8,d) + .45*(1.-smoothstep(.1,1.,abs(d-17.)));
+    } else if (roundPoint) {
+      alpha *= 1.-smoothstep(.30,.50,length(gl_PointCoord-.5));
+    }
     gl_FragColor = vec4(mix(ground,ink.rgb,vignette),alpha);
   }
 }`;
@@ -199,7 +234,7 @@ function renderer(gl) {
   gl.clearColor(5/255,5/255,5/255,1);
   const u = {};
   for (const name of ['center','viewport','right','up','front','scale','ratio','opacity',
-    'earth','screen','roundPoint','tilt']) u[name] = gl.getUniformLocation(program,name);
+    'earth','screen','roundPoint','locator','tilt']) u[name] = gl.getUniformLocation(program,name);
   const attributes = ['position','color','diameter'].map(name => gl.getAttribLocation(program,name));
 
   function upload(name, data) {
@@ -218,6 +253,7 @@ function renderer(gl) {
     });
     gl.uniform1f(u.opacity,alpha);
     gl.uniform1i(u.screen,name==='screen');
+    gl.uniform1i(u.locator,name==='hub');
     gl.uniform1i(u.roundPoint,type===gl.POINTS);
     gl.drawArrays(type,0,count);
   }
@@ -226,6 +262,7 @@ function renderer(gl) {
   upload('screen',screen);
   for (const [name,data] of Object.entries(globe())) upload(name,data);
 
+  let cityKey;
   function render(view, markers, dirty) {
     const { width,height,ratio,cx,cy,lat,lng,radius,scale,tilt,blend } = view;
     gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
@@ -235,7 +272,7 @@ function renderer(gl) {
     gl.uniform1f(u.ratio,ratio);
     if (dirty) {
       const pins = [], hub = [];
-      vertex(hub,sphere(view.targetLat,view.targetLng),amber,11);
+      vertex(hub,sphere(view.targetLat,view.targetLng),amber,44);
       upload('hub',hub);
       for (const m of markers.values()) {
         const crash = m.kind === 'crash';
@@ -256,9 +293,10 @@ function renderer(gl) {
       draw('hub',gl.POINTS,1-blend);
     }
     if (blend > 0) {
-      if (dirty || !buffers.has('faces')) {
+      if (cityKey !== view.cityKey) {
         const blocks = city(view.targetLat/rad,view.targetLng/rad,markers);
         for (const [name,data] of Object.entries(blocks)) upload(name,data);
+        cityKey = view.cityKey;
       }
       const lift = Math.sqrt(1-tilt*tilt);
       gl.uniform1i(u.earth,0);
@@ -294,7 +332,7 @@ export function createScene(canvas, options = {}) {
   let mode = 'earth', targetLat = 39*rad, targetLng = -98*rad;
   let elapsed = 0, previous = now(), started = 0;
   let frame = null, destroyed = false, dirty = true, gpu = null;
-  let view, flight;
+  let view, flight, transition, selection = '';
   const markers = new Map(), listeners = new Set();
 
   // The camera and HTML labels share a single CSS-pixel transform. Oscillating
@@ -306,9 +344,14 @@ export function createScene(canvas, options = {}) {
       if (reduced) t = 1;
       else if (flight) t = Math.min(1,age/duration);
       else {
-        const phase = age % 4800;
-        t = phase < duration ? phase/duration : 1-smooth(3300,4700,phase);
+        const phase = age % 6200;
+        t = phase < duration ? phase/duration : 1-smooth(3400,5600,phase);
       }
+    }
+    if (transition) {
+      const f = Math.min(1,(elapsed-started)/duration);
+      t = transition.from + (t-transition.from)*f;
+      if (f === 1) transition = null;
     }
     const blend = smooth(.29,.62,t);
     const descent = smooth(.24,1,t);
@@ -320,7 +363,8 @@ export function createScene(canvas, options = {}) {
     const scale = Math.min(width*.395,height*.314,width*.205+38)
       * (.235+.765*descent) / 100;
     const tilt = .94-(.305+.012*orbit)*descent;
-    return { width,height,ratio,cx,cy,lat,lng,targetLat,targetLng,radius,scale,tilt,blend };
+    const cityKey = [targetLat,targetLng,selection].join('/');
+    return { width,height,ratio,cx,cy,lat,lng,targetLat,targetLng,radius,scale,tilt,blend,t,cityKey };
   }
 
   function project(id) {
@@ -367,13 +411,13 @@ export function createScene(canvas, options = {}) {
     if (gpu) {
       try {
         gpu.render(view,markers,dirty);
-        if (view.blend > 0) dirty = false;
+        dirty = false;
       } catch {
         dispose();
       }
     }
     for (const fn of [...listeners]) attempt(fn);
-    if (!reduced && (gpu || flight || mode==='flight')) schedule();
+    if (!reduced && (gpu || flight || transition || mode==='flight')) schedule();
   }
 
   function resize() {
@@ -405,24 +449,29 @@ export function createScene(canvas, options = {}) {
   function setMarkers(list) {
     if (destroyed) return;
     markers.clear();
+    selection = '';
     if (Array.isArray(list)) for (const item of list) {
       if (item?.id == null) continue;
       const distance = Number.isFinite(item.distance) ? item.distance : 0;
       const bearing = Number.isFinite(item.bearing) ? item.bearing*rad : 0;
+      if (item.selected && item.kind !== 'crash') selection += distance + ',' + bearing + '/';
       markers.set(item.id, {
         kind:item.kind, selected:!!item.selected,
         east:distance*sin(bearing), north:distance*cos(bearing)
       });
     }
     dirty = true;
+    view = camera();
     schedule();
   }
 
   function setMode(next, config = {}) {
     if (destroyed || !['earth','flight','street'].includes(next)) return;
     if (flight && next !== 'flight') settle();
+    const animate = config?.animate && !reduced && mode !== next && next !== 'flight';
+    transition = animate ? { from:view.t } : null;
     mode = next;
-    if (next==='flight' && !flight) started = elapsed;
+    if (!flight) started = elapsed;
     view = camera();
     schedule();
   }
@@ -437,6 +486,7 @@ export function createScene(canvas, options = {}) {
       let resolve;
       const promise = new Promise(done => { resolve = done; });
       flight = { resolve,promise };
+      transition = null;
       mode = 'flight';
       started = elapsed;
       previous = now();
