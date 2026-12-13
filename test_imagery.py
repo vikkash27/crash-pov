@@ -1,0 +1,164 @@
+"""Offline, synthetic fixtures. Run with python3 -m unittest test_imagery."""
+
+import unittest
+from io import BytesIO
+from unittest.mock import Mock, patch
+
+import requests
+from PIL import Image
+
+if __package__:
+    from . import imagery as kv
+else:
+    import imagery as kv
+
+
+def row(n=1, **changes):
+    fixture = {
+        "id": str(n),
+        "projection": "PLANE",
+        "visibility": "public",
+        "status": "active",
+        "sequenceId": "17",
+        "sequenceIndex": str(n),
+        "user": {"username": "demo"},
+        "shotDate": "2025-03-01 02:03:04",
+        "heading": "42",
+        "lat": "40",
+        "lng": "-74",
+        "imageProcUrl": f"https://cdn.kartaview.org/demo-{n}",
+    }
+    return dict(fixture, **changes)
+
+
+def encode(image):
+    data = BytesIO()
+    image.save(data, format="PNG")
+    return data.getvalue()
+
+
+def frame():
+    image = Image.new("RGB", (960, 540), "white")
+    image.paste("black", (0, 350, 960, 540))
+    return encode(image)
+
+
+class ImageryTest(unittest.TestCase):
+    def setUp(self):
+        stub = patch.object(kv.requests, "get")
+        self.get = stub.start()
+        self.addCleanup(stub.stop)
+
+    def test_zero_limit_bad_location(self):
+        self.assertEqual(list(kv.iter_views(40, -74, 0)), [])
+        for lat, lng in [(float("nan"), 1), (91, 0), (0, -181)]:
+            with self.assertRaises(ValueError):
+                list(kv.iter_views(lat, lng))
+        self.get.assert_not_called()
+
+    def test_timeout_and_provider_reply_without_results(self):
+        self.get.side_effect = requests.Timeout
+        self.assertEqual(list(kv.iter_views(40, -74)), [])
+        self.assertEqual(self.get.call_count, 2)
+        self.get.side_effect = None
+        self.get.return_value = Mock(status_code=200)
+        self.get.return_value.json.return_value = {
+            "status": {"apiCode": 401},
+            "result": {"data": [row()]},
+        }
+        self.assertEqual(list(kv.iter_views(40, -74)), [])
+
+    def test_only_public_active_nearby_frames(self):
+        for bad in [
+            None,
+            {},
+            row(visibility="private"),
+            row(status="inactive"),
+            row(lat="40.00091", distance="0.00"),
+            row(lng="nan"),
+            row(imageProcUrl=None),
+            row(projection="UNKNOWN"),
+        ]:
+            self.assertIsNone(kv._photo(bad, 40, -74))
+        inside = kv._photo(row(lat="40.00089", heading="", shotDate="unknown"), 40, -74)
+        self.assertTrue(98 < inside.distance < 100)
+        self.assertIsNone(inside.heading)
+        self.assertEqual(inside.date, "")
+
+    def test_processed_cdn_only(self):
+        for url in ["http://cdn.kartaview.org/raw", "https://cdn.kartaview.org.example/"]:
+            self.assertIsNone(kv._download(kv._photo(row(imageProcUrl=url), 40, -74)))
+        self.get.assert_not_called()
+        self.get.side_effect = requests.Timeout
+        self.assertIsNone(kv._download(kv._photo(row(), 40, -74)))
+        self.assertFalse(self.get.call_args.kwargs["allow_redirects"])
+
+    def test_decode_failure_blank_and_too_small(self):
+        photo = kv._photo(row(), 40, -74)
+        for data in [
+            None,
+            b"not an image",
+            frame()[:50],
+            encode(Image.new("RGB", (1000, 700), "grey")),
+            encode(Image.new("RGB", (120, 70))),
+        ]:
+            self.assertEqual(kv._views(photo, data), [])
+
+    def test_panorama_projects_both_sides_and_preserves_attribution(self):
+        # Distinct halves and horizon test left/right direction and upward pitch.
+        pano = Image.new("RGB", (3600, 1800), "white")
+        pano.paste("red", (0, 0, 1800, 900))
+        pano.paste("blue", (1800, 0, 3600, 900))
+        data = encode(pano)
+        with (
+            patch.object(kv, "_metadata", return_value=[row(projection="SPHERE")]),
+            patch.object(kv, "_download", return_value=data),
+        ):
+            left, right = list(kv.iter_views(40, -74, 2))
+            self.assertEqual(len(list(kv.iter_views(40, -74, 1))), 1)
+        self.assertEqual(left["image"].getpixel((400, 240)), (255, 0, 0))
+        self.assertEqual(right["image"].getpixel((400, 240)), (0, 0, 255))
+        self.assertEqual(right["image"].getpixel((400, 450)), (255, 255, 255))
+        self.assertIsNone(left["heading"])
+        self.assertNotEqual(left["id"], right["id"])
+        self.assertEqual(left["source_url"], "https://kartaview.org/details/17/1/track-info")
+        self.assertEqual(left["license_url"], "https://creativecommons.org/licenses/by-sa/4.0/")
+        self.assertEqual(left["credit"], "© Grab and KartaView Contributors · demo")
+        self.assertIn("panorama", left["modification"])
+
+    def test_missing_first_frame_recovers_adjacent_keeps_creator(self):
+        def photos(**params):
+            if "lat" in params:
+                self.assertEqual(params["radius"], 100)
+                return [row()]
+            self.assertEqual(params["sequenceId"], "17")
+            self.assertLessEqual(params["itemsPerPage"], 150)
+            return [
+                row(),
+                row(2, lat=40.0004, user=None),
+                row(3, lat=40.004),
+                row(4, lat=40.000405),
+                row(5, lat=40.0008, sequenceId="18"),
+            ]
+
+        with (
+            patch.object(kv, "_metadata", side_effect=photos),
+            patch.object(kv, "_download", side_effect=lambda p: frame() if p.id != "1" else None),
+        ):
+            (result,) = list(kv.iter_views(40, -74, 4))
+        self.assertEqual(result["id"], "kv-2-front")
+        self.assertEqual(result["heading"], 42)
+        self.assertEqual(result["date"], "2025-03-01")
+        self.assertIn("demo", result["credit"])
+        self.assertEqual(result["image"].mode, "RGB")
+        self.assertEqual(result["image"].size, (960, 540))
+
+    def test_inverted_dashcam_disclosed(self):
+        im = Image.open(BytesIO(frame())).transpose(Image.Transpose.ROTATE_180)
+        (view,) = kv._views(kv._photo(row(), 40, -74), encode(im))
+        self.assertEqual(view["modification"], "Rotated 180°")
+        self.assertEqual(view["image"].getpixel((50, 10)), (255, 255, 255))
+
+
+if __name__ == "__main__":
+    unittest.main()

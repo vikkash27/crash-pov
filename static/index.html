@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191b19">
+  <title>Sightline · Swans</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff6527'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23191b19'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="logo" width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>
+    <h1>Sightline</h1><span>Swans</span>
+  </div>
+  <form id="search">
+    <div class="coord">
+      <i data-icon="locate"></i>
+      <input id="coordinates" name="coordinates" autocomplete="off" aria-label="Crash site latitude, longitude" placeholder="Latitude, longitude" spellcheck="false" required>
+      <button id="presets" class="icon" type="button" aria-label="Choose test coordinates" aria-expanded="false" aria-controls="locations" title="Choose test coordinates"><i data-icon="down"></i></button>
+      <div id="locations" class="popover" hidden>
+        <div class="eyebrow">Test coordinates</div>
+        <button type="button" data-coord="34.062064, -118.304189">LA · Wilshire area <span>34.062064, -118.304189</span></button>
+        <button type="button" data-coord="40.758, -73.9855">Times Square, NY <span>40.758, -73.9855</span></button>
+        <button type="button" data-coord="37.7763, -122.43275">Painted Ladies, CA <span>37.7763, -122.43275</span></button>
+      </div>
+    </div>
+    <button id="submit" class="primary" type="submit"><i data-icon="search"></i>Search 100 m</button>
+  </form>
+  <div class="actions">
+    <button id="help" class="icon" aria-label="Review guide" title="Review guide"><i data-icon="help"></i></button>
+    <a id="report" class="btn" target="_blank" rel="noopener" aria-disabled="true"><i data-icon="file"></i>Report</a>
+  </div>
+</header>
+<main>
+  <nav>
+    <div class="tabs" role="tablist" aria-label="Search results">
+      <button role="tab" aria-controls="evidence" aria-selected="true" id="camtab"><i data-icon="camera"></i>Camera evidence<span id="confirmed"></span></button>
+      <button role="tab" aria-controls="businesses" aria-selected="false" id="biztab" tabindex="-1"><i data-icon="shop"></i>Nearby businesses<span id="totalBiz"></span></button>
+    </div>
+    <div class="status">
+      <span id="mode"></span>
+      <button id="progress" aria-expanded="false" aria-controls="stages"></button>
+      <div id="stages" class="popover" hidden></div>
+    </div>
+  </nav>
+  <div role="tabpanel" id="evidence" aria-labelledby="camtab">
+    <section id="photos" aria-label="Street images">
+      <div id="stage">
+        <div id="viewport" tabindex="0" role="region" aria-label="Photo viewer. Use plus or minus to zoom and arrow keys to pan.">
+          <div id="plane">
+            <img id="photo" draggable="false" alt="">
+            <div id="boxes"></div>
+            <div id="outline" hidden></div>
+          </div>
+        </div>
+        <div id="overlay">
+          <span id="position"></span>
+          <div id="photoTools">
+            <button id="mark" aria-pressed="false"><i data-icon="square"></i><span>Mark camera</span></button>
+            <button id="toggleBoxes" class="icon" aria-label="Hide outlines" title="Hide outlines" aria-pressed="true"><i data-icon="eye"></i></button>
+            <button id="expand" class="icon" title="Expand image" aria-label="Expand image"><i data-icon="expand"></i></button>
+          </div>
+          <div id="zoom">
+            <button class="icon" aria-label="Zoom out" title="Zoom out" id="out"><i data-icon="minus"></i></button>
+            <button id="scale" title="Show actual pixels" aria-label="Show actual pixels">100%</button>
+            <button class="icon" aria-label="Zoom in" title="Zoom in" id="in"><i data-icon="plus"></i></button>
+            <button class="icon" id="fit" aria-label="Fit photo" title="Fit photo"><i data-icon="fit"></i></button>
+          </div>
+          <div id="hint" hidden>Drag around the camera</div>
+        </div>
+        <div id="emptyPhoto" class="empty"><i data-icon="focus"></i><h2>Opening workspace</h2></div>
+      </div>
+      <div id="meta"></div>
+      <div id="film">
+        <div id="strip" role="group" aria-label="Select frame"></div>
+        <button id="add" hidden><i data-icon="upload"></i>Add photo</button>
+      </div>
+    </section>
+    <aside>
+      <div class="railHead">
+        <h2>Review</h2>
+        <select id="filter" aria-label="Review status">
+          <option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option>
+        </select>
+        <div class="stepper">
+          <button id="prev" class="icon" aria-label="Previous candidate"><i data-icon="left"></i></button>
+          <span id="step"></span>
+          <button id="next" class="icon" aria-label="Next candidate"><i data-icon="right"></i></button>
+        </div>
+      </div>
+      <div id="review"></div>
+    </aside>
+  </div>
+  <section id="businesses" role="tabpanel" aria-labelledby="biztab" hidden>
+    <div class="bizHead">
+      <div><h2>Business contacts</h2><p id="bizSummary"></p></div>
+      <div id="attribution" hidden>Google Maps</div>
+    </div>
+    <div id="rows"></div>
+  </section>
+</main>
+<dialog id="guide" aria-labelledby="guideHeading">
+  <button class="icon close" aria-label="Close" data-close><i data-icon="x"></i></button>
+  <div class="eyebrow">Sightline / Swans</div><h2 id="guideHeading">Review guide</h2>
+  <h3>1. Start a search</h3><p>Paste a US crash location in decimal degrees, such as 40.758, -73.9855. Use the arrow beside the coordinates to try a test location. A new search replaces the current review. The LA preset overlaps one Wikimedia Commons photo in the sample set.</p>
+  <h3>2. Inspect the original</h3><p>Select an outline to inspect the crop. Zoom in and drag to pan. If you spot a missed camera, choose Mark camera and drag a box around it. Reject lights, unclear shapes and poor views.</p>
+  <h3>3. Verify the premises</h3><p>Match a building number, sign or other feature to an independent postal record. Photo coordinates locate the photographer. Leave doubtful addresses pending.</p>
+  <h3>4. Review both lists</h3><p>Use the Confirmed filter to revisit decisions. Open Report to print accepted evidence. Check Nearby businesses for live contacts. Do not contact anyone.</p>
+  <p class="note">A visible camera does not establish that a crash was recorded or that footage remains available.</p>
+  <button id="sample" class="dark"><i data-icon="refresh"></i>Load sample images</button>
+</dialog>
+<dialog id="upload" aria-labelledby="uploadHeading">
+  <button class="icon close" aria-label="Close" data-close><i data-icon="x"></i></button>
+  <div class="eyebrow">Additional evidence</div><h2 id="uploadHeading">Add a street photo</h2>
+  <form id="uploadForm">
+    <label>Public image · JPEG or PNG, up to 10 MB and 25 MP<input type="file" name="image" accept="image/jpeg,image/png" required></label>
+    <label>Public source page<input type="url" name="source_url" placeholder="https://" required></label>
+    <label>Contributor<input name="credit" required></label>
+    <label>License or permission<input name="license" required></label>
+    <label>Capture date (optional)<input type="date" name="date"></label>
+    <label class="check"><input type="checkbox" required>I have permission to use this public photo for analysis and evidence.</label>
+    <p class="issue" role="alert"></p><button class="primary">Add and analyze</button>
+  </form>
+</dialog>
+<dialog id="replace" aria-labelledby="replaceHeading">
+  <h2 id="replaceHeading">Replace this review?</h2>
+  <p>Starting over clears your decisions. Save your evidence report first if you need a copy.</p>
+  <form method="dialog"><button class="plain" value="no">Cancel</button><button class="dark" value="yes">Continue</button></form>
+</dialog>
+<div id="notice" hidden role="alert"></div>
+<div id="announcer" aria-live="polite" class="sr"></div>
+</body>
+</html>

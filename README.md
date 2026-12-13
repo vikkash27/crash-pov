@@ -1,0 +1,30 @@
+# Sightline · Find the footage
+
+A local accident-evidence review tool for the Swans Client Challenge. Search around a US coordinate, inspect street photos at full detail and prepare an evidence report for a human reviewer. No outreach.
+
+**[Three-track team brief](TEAM_BRIEF.md) · [Live issue board](https://github.com/vikkash27/crash-pov/issues/1) · [Agent handoff rules](AGENTS.md)**
+
+## Run locally
+
+Use Python 3.11–3.14 on Mac or Linux. From a clone of this repository run the following commands.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python owl_detector.py --download
+python app.py
+```
+
+Open [localhost:8765](http://127.0.0.1:8765). The five [practice photographs](samples/README.md) are included and run through the model locally. No Google credentials are needed for them. The OWLv2 installer checks the pinned 163 MB model against a SHA-256 digest. For UI work without the model, skip the download and use `python app.py --model manual --no-places`. For the alternative detector see [DETECTOR.md](DETECTOR.md).
+
+For business contacts only, copy `.env.example` to `.env.local` if absent and set `GOOGLE_PLACES_API_KEY` to your own server-side key with Places API (New) enabled. Never commit it or put it in the frontend. A live search can use up to three billable Nearby Search requests with phone and website fields. Pass `--no-places` to disable them. Street imagery and public address lookups still need internet access.
+
+## Review a case
+
+1. Paste a coordinate into the search bar or choose a practice location. One local session holds one case. Starting another search clears the current results for everyone using that instance.
+2. Check [photo source and capture date](IMAGERY.md). Inspect both the original and model crop. Scores prioritise review and cannot establish visibility or recording. Mark a missed object manually if needed.
+3. Verify the premises separately against [address candidates](ADDRESSES.md). A photo's location is the photographer's position. Record the identifying detail before confirming. In live mode the printable report groups confirmed rows by address. Save it locally before switching cases.
+4. Check the separate business list against its sources. Contact completeness measures field presence only. Cases, credentials and contact results stay out of Git. Use only public, permitted photos. This is a local prototype, not a public hosting configuration.
+
+Run `python -m unittest discover -v` for offline tests. The UI uses plain JS, CSS and HTML in `static/` with no Node build step. Keep changes on your own branch and post your handoff to the linked issue.

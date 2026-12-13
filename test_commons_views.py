@@ -1,0 +1,119 @@
+"""Offline synthetic Commons API, licensing and original JPEG tests."""
+from hashlib import sha1
+from io import BytesIO
+import unittest
+from unittest.mock import MagicMock, patch
+
+from PIL import Image
+import requests
+
+if __package__:
+    from . import commons_views as commons
+else:
+    import commons_views as commons
+
+
+def jpeg(orientation=1, blank=False):
+    im = Image.new("RGB", (1000, 900))
+    if not blank:
+        im.paste("white", (0, 0, 500, 900))
+    exif = Image.Exif()
+    exif[274] = orientation
+    buf = BytesIO()
+    im.save(buf, "JPEG", exif=exif)
+    return buf.getvalue()
+
+
+def page(data, title="Hotel entrance", **fields):
+    meta = dict(Artist="<b>Test &amp; Co</b>", LicenseShortName="CC BY-SA 4.0",
+                LicenseUrl="https://creativecommons.org/licenses/by-sa/4.0/",
+                DateTimeOriginal="Taken on 15 November 2023, 12:00:00",
+                GPSLatitude="40", GPSLongitude="-70", ImageDescription="Example")
+    meta.update(fields)
+    info = dict(mime="image/jpeg", sha1=sha1(data).hexdigest(), width=1000, height=900,
+                size=len(data), url="https://upload.wikimedia.org/wikipedia/commons/a/ab/Test.jpg",
+                extmetadata={k: {"value": v} for k, v in meta.items()})
+    return dict(ns=6, pageid=1, title=f"File:{title}.jpg", imageinfo=[info])
+
+
+class CommonsTest(unittest.TestCase):
+    def setUp(self):
+        session = patch.object(commons.requests, "Session")
+        self.get = session.start().return_value.__enter__.return_value.get
+        self.addCleanup(session.stop)
+        self.data = jpeg()
+
+    def run_query(self, *pages, payload=None):
+        api = MagicMock(status_code=200)
+        api.json.return_value = {"query": {"pages": pages}}
+        response = MagicMock(status_code=200)
+        response.__enter__.return_value = response
+        response.iter_content.return_value = [self.data if payload is None else payload]
+        self.get.side_effect = [api, response]
+        return list(commons.iter_views(40, -70))
+
+    def test_live_contract_without_network(self):
+        row = page(self.data)
+        view, = self.run_query(page(self.data, "Hotel"), row)
+        self.assertEqual(view["image"].size, (1000, 900))
+        self.assertEqual(view["image"].mode, "RGB")
+        self.assertEqual(view["date"], "2023-11-15")
+        self.assertEqual(view["credit"], "Test & Co · Hotel entrance.jpg")
+        self.assertEqual(view["source_url"], "https://commons.wikimedia.org/?curid=1")
+        self.assertEqual(view["license_url"], "https://creativecommons.org/licenses/by-sa/4.0/")
+        self.assertEqual(self.get.call_count, 2)
+        params = self.get.call_args_list[0].kwargs["params"]
+        self.assertEqual((params["ggsradius"], params["ggsnamespace"]), (100, 6))
+        self.assertFalse(self.get.call_args.kwargs["allow_redirects"])
+
+    def test_exclude_missing_or_conflicting_rights(self):
+        for changes in ({"Artist": ""}, {"LicenseShortName": "CC BY-NC 4.0"},
+                        {"LicenseShortName": "CC BY 4.0"}, {"Restrictions": "personality"},
+                        {"LicenseUrl": "https://creativecommons.org.invalid/licenses/by-sa/4.0"},
+                        {"ImageDescription": "Please credit and link back to our site"}):
+            self.assertIsNone(commons._candidate(page(self.data, **changes), 40, -70))
+        url = "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+        self.assertEqual(commons._license("CC0", url), "https://creativecommons.org/publicdomain/zero/1.0/")
+
+    def test_reject_bad_dates_geotags_and_subjects_before_downloading(self):
+        rows = [page(self.data, title) for title in
+                ("Hotel interior", "Aerial storefront", "Sculpture", "Concert at theatre", "Landscape")]
+        rows += [page(self.data, GPSLatitude="40.001"), page(self.data, GPSLongitude="nan"),
+                 page(self.data, DateTimeOriginal="2025-02-31"), page(self.data, DateTimeOriginal=""),
+                 page(self.data, DateTimeOriginal="1900-01-01"), {}, None]
+        self.assertEqual(self.run_query(*rows), [])
+        self.assertEqual(self.get.call_count, 1)
+
+    def test_reject_untrusted_urls_and_oversize_files(self):
+        for override in ({"url": "https://other.example/wikipedia/commons/f.jpg"},
+                         {"width": 5000, "height": 4001}, {"size": 20_000_000}):
+            row = page(self.data)
+            row["imageinfo"][0].update(override)
+            self.assertIsNone(commons._candidate(row, 40, -70))
+
+    def test_reject_blank_corrupt_or_changed_bytes(self):
+        for data in (jpeg(blank=True), b"invalid"):
+            self.assertEqual(self.run_query(page(data), payload=data), [])
+        altered = b"x" + self.data[1:]
+        self.assertEqual(self.run_query(page(self.data), payload=altered), [])
+
+    def test_exif_orientation_is_disclosed(self):
+        data = jpeg(orientation=6)
+        row = page(data)
+        row["imageinfo"][0].update(width=900, height=1000)
+        view, = self.run_query(row, payload=data)
+        self.assertEqual(view["image"].size, (900, 1000))
+        self.assertIn("EXIF", view["modification"])
+
+    def test_invalid_inputs_and_unavailable_api(self):
+        with self.assertRaises(ValueError):
+            list(commons.iter_views(float("nan"), 0))
+        self.assertEqual(list(commons.iter_views(40, -70, 0)), [])
+        self.get.assert_not_called()
+        self.get.side_effect = requests.Timeout
+        self.assertEqual(list(commons.iter_views(40, -70)), [])
+        self.get.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

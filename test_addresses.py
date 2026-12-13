@@ -1,0 +1,153 @@
+"""Offline tests using synthetic public address records."""
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+import addresses
+
+
+LAT, LNG = 42.36, -71.06
+
+
+def response(data):
+    reply = Mock()
+    reply.json.return_value = data
+    return reply
+
+
+def feature(y=LAT, x=LNG, **kwargs):
+    fields = dict(OBJECTID=15, AddNo_Full='12', StNam_Full='  NORTH    OAK ST ',
+                  Post_City='BOSTON', State='MA', Zip_Code='02110', Lifecycle='Active')
+    fields.update(kwargs)
+    return dict(geometry=dict(y=y, x=x), attributes=fields)
+
+
+@patch('addresses.requests.get')
+class LookupTests(unittest.TestCase):
+    def test_bad_centres_fail_before_lookup(self, get):
+        for pair in [(False, 0), (91, -73), ('nan', None), (0, 189), (0, 'inf'), (float('nan'), 0)]:
+            with self.assertRaises(ValueError):
+                addresses.lookup(*pair)
+        get.assert_not_called()
+
+    def test_paging_order_dedupe_and_unit_privacy(self, get):
+        far = feature(LAT + .0005, StNam_Full='North Oak Street', Zip_Code='02110-1234', Unit='APT 6')
+        near = feature(LAT + .0001, StNam_Full='North Oak St.', OBJECTID=21, Unit='APT 7')
+        get.side_effect = [
+            response(dict(features=[far], exceededTransferLimit=True)),
+            response(dict(features=[near, feature(AddNo_Full='12-14')]))]
+        rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['address'], '12-14 North Oak St, Boston, MA 02110')
+        self.assertAlmostEqual(rows[1]['distance'], 11.12, places=2)
+        self.assertIn('objectIds=21', rows[1]['source_url'])
+        self.assertNotIn('APT', repr(rows))
+        self.assertEqual(set(rows[0]), {'address', 'lat', 'lng', 'distance', 'source',
+                                        'source_url', 'complete'})
+        first, second = [call.kwargs['params'] for call in get.call_args_list]
+        self.assertEqual(first['geometry'], f'{LNG},{LAT}')
+        self.assertEqual(first['distance'], 100)
+        self.assertNotIn('*', first['outFields'])
+        self.assertNotIn('Unit', first['outFields'])
+        self.assertEqual(second['resultOffset'], 1000)
+
+    def test_skip_invalid_partial_out_of_radius_and_retired(self, get):
+        data = [None, {}, feature(y='NaN'), feature(x=LNG + .002), feature(y=LAT + .001),
+                feature(Lifecycle='Retired'), feature(Lifecycle='Potential'),
+                feature(Lifecycle='Proposed'), feature(Post_City='Unknown'), feature(State='XX'),
+                feature(AddNo_Full=''), feature(StNam_Full=''), feature(Zip_Code=2110),
+                feature(Zip_Code='00000'), feature(Zip_Code='02110-0010')]
+        get.return_value = response(dict(features=data))
+        rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]['address'].endswith('02110-0010'))
+        self.assertTrue(rows[0]['complete'])
+        get.assert_called_once()
+
+    def test_pagination_has_a_hard_stop(self, get):
+        get.return_value = response(dict(features=[feature()], exceededTransferLimit=True))
+        with self.assertLogs('addresses', 'WARNING'):
+            self.assertEqual(len(addresses.lookup(LAT, LNG)), 1)
+        self.assertEqual(get.call_count, 3)
+
+    def test_keep_first_page_after_timeout(self, get):
+        get.side_effect = [response(dict(features=[feature()], exceededTransferLimit=True)),
+                           requests.Timeout('sensitive example text')]
+        with self.assertLogs('addresses', 'WARNING') as logs:
+            self.assertEqual(len(addresses.lookup(LAT, LNG)), 1)
+        self.assertNotIn('sensitive example text', repr(logs.output))
+        self.assertEqual(get.call_count, 2)
+
+    def test_datasf_preserves_same_point_house_numbers(self, get):
+        record = dict(latitude='37.77631', longitude='-122.4327',
+                      street_full_street_name='OAK ST', zip_code='94117')
+        get.side_effect = [response(dict(features=[])), response([
+            dict(record, address_number='78', eas_address_id='123'),
+            dict(record, address_number='80', eas_address_id='124')])]
+        rows = addresses.lookup(37.7763, -122.4327)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['address'], '78 Oak St, San Francisco, CA 94117')
+        self.assertIn('eas_address_id=123', rows[0]['source_url'])
+        self.assertEqual(get.call_args.args[0], addresses._SF)
+
+    def test_sf_circle_timeout_retries_box_and_filters_corners(self, get):
+        record = dict(latitude='37.7763', longitude='-122.4327', street_full_street_name='OAK ST',
+                      zip_code='94117', address_number='78')
+        get.side_effect = [response(dict(features=[])), requests.Timeout(), response([
+            record, dict(record, address_number='80', latitude=37.7772, longitude=-122.4316)])]
+        rows = addresses.lookup(37.7763, -122.4327)
+        self.assertEqual(len(rows), 1)
+        self.assertIn('within_box', get.call_args.kwargs['params']['$where'])
+        self.assertEqual(get.call_args.kwargs['timeout'], (2, 3))
+
+    def test_cams_prefers_postal_city(self, get):
+        data = feature(34.1, -118.33, NumberSuffix='24', FullName='Oak St', ZipCode='90028',
+                       PostComm1='Los Angeles', LegalComm='Other')
+        get.side_effect = [response(dict(features=[])), response(dict(features=[data]))]
+        rows = addresses.lookup(34.1, -118.33)
+        self.assertEqual(rows[0]['address'], '24 Oak St, Los Angeles, CA 90028')
+        self.assertEqual(get.call_args.args[0], addresses._LA)
+
+    def test_embedded_arcgis_error_uses_osm_house_candidates(self, get):
+        attrs = dict(osm_id=27, osm_type='W', countrycode='US', housenumber='101',
+                     street='Oak Street', city='Boston', state='Massachusetts', postcode='02110')
+        geom = dict(type='Point', coordinates=[LNG, LAT])
+        houses = [dict(geometry=geom, properties=dict(attrs, **changes)) for changes in
+                  ({}, {'countrycode': 'CA'}, {'postcode': None}, {'osm_type': 'X'})]
+        get.side_effect = [response(dict(error=dict(code=500))), response(dict(features=houses))]
+        with self.assertLogs('addresses', 'WARNING'):
+            rows = addresses.lookup(LAT, LNG)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['address'], '101 Oak Street, Boston, MA 02110')
+        self.assertEqual(rows[0]['source_url'], 'https://www.openstreetmap.org/way/27')
+        self.assertEqual(get.call_args.kwargs['params']['radius'], .1)
+
+    def test_all_sources_unavailable(self, get):
+        get.side_effect = [requests.Timeout(), ValueError('non-JSON')]
+        with self.assertLogs('addresses', 'WARNING'):
+            self.assertEqual(addresses.lookup(LAT, LNG), [])
+
+
+class RankTests(unittest.TestCase):
+    def test_heading_wrap_and_no_heading(self):
+        north = dict(address='North', lat=LAT+.0002, lng=LNG, distance=96, complete=True)
+        south = dict(address='South', lat=LAT-.0001, lng=LNG, distance=60, complete=True)
+        rows = [south, north, None, dict(south, complete=False), dict(north, lat='invalid')]
+        for heading in (359, 0, 360, '1'):
+            self.assertEqual(addresses.rank(rows, LAT, LNG, heading), [north, south])
+        for heading in (180, None, 'bad', float('nan'), -1):
+            self.assertEqual(addresses.rank(rows, LAT, LNG, heading), [south, north])
+        self.assertEqual(north['distance'], 96)
+
+    def test_uses_photo_location_and_prioritises_distinct_points(self):
+        rows = [dict(address=str(i), lat=LAT+.00001*i, lng=LNG, distance=i, complete=True)
+                for i in range(13)]
+        rows.append(dict(rows[-1], address='13'))
+        ranked = addresses.rank(rows, rows[-1]['lat'], LNG)
+        self.assertEqual([r['address'] for r in ranked], [str(i) for i in range(12, 2, -1)])
+        self.assertEqual(addresses.rank([], LAT, LNG), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

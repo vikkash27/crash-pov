@@ -1,32 +1,43 @@
-# Sightline · Find the footage
-**Swans / Client Challenge · 13 December 2026 · Build brief**
+# Sightline · Three build tracks
 
-> A caseworker pastes a crash location. Sightline brings back nearby business contacts and shows the photographic evidence for each possible camera. The caseworker confirms the premises before it enters the report.
+**Swans Client Challenge · [Live board](https://github.com/vikkash27/crash-pov/issues/1) · [Run locally](README.md)**
 
-## What wins the demo
+Paste one unfamiliar US accident coordinate. Show nearby business contacts and a separate list of premises with visible camera evidence. The hard test is whether a judge can identify the camera and see why the address is correct.
 
-Enter an unfamiliar coordinate. Show the two lists separately. Pick a clear example, open the original beside a close crop, and explain the building match. Reject a plausible mistake. Show that it disappeared from the final report. Do not claim that a camera was operating or that anyone has footage.
+## 1 · UI and evidence review — UI teammate
 
-## Work in parallel
+[Claim issue #9](https://github.com/vikkash27/crash-pov/issues/9). Work in `static/` on branch `ui/review`. The vanilla browser app is ready to edit. Run locally with the included sample images. No API key is needed for sample mode.
 
-| Owner | Deliver first | Acceptance test |
-|---|---|---|
-| Imagery and vision | Licensed images, original-resolution detection, editable boxes | A second person can point out a camera in the original without the overlay. |
-| Data | 100 m business search and public US postal address candidates | Phone, website or email, number, street, city, state and ZIP can be checked. Neighbouring buildings remain separate. |
-| Product and demo | Review, reject, confirm and print | Switching to a fresh coordinate clears previous evidence. No unreviewed row reaches the report. |
+- Prioritise the original, crop, source date and visual link to the building. Keep the address suggestions keyboard accessible. Never auto-confirm a detection.
+- Exercise zoom, manual boxing, reject, reopen and new-case reset. Verify both empty and partial data states on laptop and mobile. Include original resolution, attribution and licence in every evidence view.
+- Agree any shared change in #2. The browser reads `/api/state`, `/api/addresses?frame_id=…` and `/api/report?run_id=…`. It posts JSON to `/api/run`, `/api/sample`, `/api/review`, `/api/mark` and `/api/upload`. Boxes are native pixel corners. No UI build step.
 
-**Ask Martin now** — Where are the five examples? How long is the unseen run? May a reviewer confirm the image and address during the run? Does the judge want a downloadable image or a live view?
+## 2 · Data and enrichment — data teammate
 
-## Technical choices
+[Imagery #5](https://github.com/vikkash27/crash-pov/issues/5) · [Commons #6](https://github.com/vikkash27/crash-pov/issues/6) · [Addresses #7](https://github.com/vikkash27/crash-pov/issues/7) · [Contacts #8](https://github.com/vikkash27/crash-pov/issues/8). Own `imagery.py`, `commons_views.py`, `addresses.py`, `businesses.py`, `places.py` and provider tests on `data/coverage`.
 
-- Run a local Python server with a browser interface. Begin imagery, business and address lookups together. Show photos as they arrive. Run inference locally.
-- [KartaView](https://kartaview.org/doc/faq) for public street photos. Keep source, date and [attribution](https://kartaview.org/terms). Show images at native detail. Use a permitted public upload if coverage is thin.
-- [US DOT National Address Database](https://www.transportation.gov/gis/national-address-database) and local government sources for address choices. Photo GPS describes the photographer. Confirm the building from a visible number or independently supported storefront match.
-- [Google Places Nearby Search](https://developers.google.com/maps/documentation/places/web-service/nearby-search) for the live contacts table. Verify branch details, flag missing fields, and deduplicate by place ID. Do not put secrets in the client or submission. No automated Google Street View extraction.
-- The detector proposes crops. Keep real negatives such as lamps in the test. Log manual additions separately. Never use an enhanced or generated image as evidence.
+- Test both residential and commercial imagery. Prioritise sharper, recent and distinct façades. Track capture dates and preserve licences. Use credited [KartaView](https://kartaview.org/terms) and Wikimedia photos. Keep [Google Places](https://developers.google.com/maps/documentation/places/web-service/nearby-search) in its live attributed panel.
+- Start with [US DOT addresses](https://www.transportation.gov/gis/national-address-database), DataSF and LA County. Check visible numbers and business names. A nearest address is only a suggestion.
+- Test [West Kite](https://westkite.com/docs/api) for property matches where public records are thin. Confirm which returned fields meet the challenge’s public-data rule. Keep owner and personal contact lookups out. Try [Parallel](https://docs.parallel.ai/) on ambiguous branch websites using independently public source pages. Only accept exact address matches, with a source. These are optional experiments, not active integrations.
 
-## Demo clock and scoring
+## 3 · Infrastructure, inference and evaluation — integration owner
 
-Freeze features by 11:05 GMT. Reserve the remaining time for a clean run, a short recording and submission by 11:20 unless the organisers confirm a different cutoff. Use public inputs only. No correspondence, owner lookup or calls.
+[Integration #2](https://github.com/vikkash27/crash-pov/issues/2) · [OWLv2 #3](https://github.com/vikkash27/crash-pov/issues/3) · [YOLOE #4](https://github.com/vikkash27/crash-pov/issues/4) · [Independent tests #10](https://github.com/vikkash27/crash-pov/issues/10) · [Swans examples #11](https://github.com/vikkash27/crash-pov/issues/11). Own `app.py`, `engine.py`, `report.py`, detector files, install, performance and release on `infra/evaluation`.
 
-Log per case: seconds to first result and completion, business rows with complete contacts / unique business candidates, usable images / views returned, correct model proposals / all proposals, extra manual finds, verified premises and rejected claims. If coverage fails, report it explicitly. Keep the official unseen coordinate untouched until the demo.
+- Run the CPU detector without any sample labels. Keep the independent images separate from calibration and avoid tuning on the unseen case.
+- Keep providers independent and give the reviewer usable photos even if Places fails. A stale run ID must never modify the next case. A report must contain confirmed evidence only.
+- Log first result, elapsed time, verified proposals / all proposals, missed cameras, manual additions and complete business rows. Accept changes from the two other branches after testing.
+
+## Practice results and demo
+
+Three local runs produced 30 views and 12 model proposals. None of these counts is a claim about footage. Contact completeness below means all requested fields were present.
+
+| Practice case | Views | Model proposals | Address candidates | Complete contacts | Elapsed |
+|---|---:|---:|---:|---:|---:|
+| Times Square | 13 | 6 | 19 | 20/35 | 20.47 s |
+| Painted Ladies | 12 | 3 | 46 | Disabled | 20.89 s |
+| Los Angeles | 5 | 3 | 28 | 14/17 | 7.19 s |
+
+One LA view overlaps the sample photos. These runs used 8–10 KartaView views plus Commons. Coverage varies. On the five calibration pictures OWLv2 matched four labelled cameras out of four. The independent evaluation is separate.
+
+Ask Martin for the five example coordinates, allowed review time and whether human confirmation is permitted. Freeze features by 11:05 GMT and aim to submit by 11:20. Demo a fresh search, one confirmed premises and one rejection. State the age and limits of the evidence. Public inputs only. Never contact businesses or residents.

@@ -1,0 +1,84 @@
+[
+  {
+    "file": "la-hotel.jpg",
+    "credit": "Downtowngal",
+    "license": "CC BY-SA 3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Entry,_JJ_Grand_Hotel,_Los_Angeles.jpg",
+    "date": "2013-08-31",
+    "boxes": [
+      [
+        1119,
+        432,
+        1284,
+        557
+      ],
+      [
+        3405,
+        253,
+        3587,
+        365
+      ]
+    ],
+    "description": "JJ Grand Hotel, Los Angeles. Two box cameras on opposite sides of the entrance canopy. Adjacent wall lanterns are lights.",
+    "lat": 34.062064,
+    "lng": -118.304189
+  },
+  {
+    "file": "fl-gift-shop.jpg",
+    "credit": "The Bushranger",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Margo's_on_Gaines,_2025.jpg",
+    "date": "2025-07-03",
+    "boxes": [
+      [
+        1331,
+        1267,
+        1366,
+        1295
+      ]
+    ],
+    "description": "Margo's on Gaines, Tallahassee. Small white camera immediately left of the name. A white object by the palm is too obscured to confirm.",
+    "lat": 30.435541,
+    "lng": -84.288125
+  },
+  {
+    "file": "nc-hotel.jpg",
+    "credit": "Ildar Sagdejev (Specious)",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:2011-01-30_Corner_security_camera_at_former_hotel_in_Durham.jpg",
+    "date": "2011-01-30",
+    "boxes": [
+      [
+        409,
+        393,
+        908,
+        872
+      ]
+    ],
+    "description": "Former hotel in Durham. A wall-mounted dome camera at the corner. Closer view.",
+    "lat": 35.993493,
+    "lng": -78.9081
+  },
+  {
+    "file": "fl-cafe.jpg",
+    "credit": "The Bushranger",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Foxtail_Coffee_on_Oakland_Avenue,_Tallahassee,_Florida.jpg",
+    "date": "2025-01-02",
+    "boxes": [],
+    "description": "Foxtail Coffee, Tallahassee. Wall lanterns, projecting fixtures and a row of curved lamps. No clearly visible camera.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "fl-shops.jpg",
+    "credit": "The Bushranger",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:439_West_Gaines_Street,_Tallahassee.jpg",
+    "date": "2025-09-03",
+    "boxes": [],
+    "description": "Gaines Street shops, Tallahassee. Four gooseneck lamps above the awning and lanterns below it. A speck under the far right corner is too small to identify.",
+    "lat": 30.435538,
+    "lng": -84.287861
+  }
+]

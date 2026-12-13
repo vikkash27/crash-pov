@@ -1,0 +1,79 @@
+[
+  {
+    "file": "view-01.jpg",
+    "credit": "Tdorante10",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:26th_St_8th_Av_td_%282018-11-23%29_09_-_Bean_%26_Bean_Coffee.jpg",
+    "date": "2018-11-23",
+    "boxes": [
+      [
+        764,
+        485,
+        811,
+        538
+      ],
+      [
+        967,
+        473,
+        1015,
+        525
+      ]
+    ],
+    "description": "Manhattan at night. Two small dome cameras flank the corner above the illuminated café signs.",
+    "lat": 40.747202,
+    "lng": -73.997085
+  },
+  {
+    "file": "view-02.jpg",
+    "credit": "ajay_suresh",
+    "license": "CC BY 2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Coffee_Shop_-_Upper_East_Side_%2850535467862%29.jpg",
+    "date": "2020-10-26",
+    "boxes": [],
+    "description": "Upper East Side café, Manhattan. A convex mirror, red warning light and illuminated lettering. No clearly identifiable camera.",
+    "lat": 40.774597,
+    "lng": -73.955484
+  },
+  {
+    "file": "view-03.jpg",
+    "credit": "Myotus",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vandal_dome-style_security_camera_next_to_signage_on_exterior_of_Target_store.jpg",
+    "date": "2023-09-24",
+    "boxes": [
+      [
+        509,
+        274,
+        698,
+        468
+      ]
+    ],
+    "description": "Bloomington, Minnesota. One real dome to the upper left of a sign. The white pictogram on the sign is a distractor.",
+    "lat": 44.860006,
+    "lng": -93.311128
+  },
+  {
+    "file": "view-04.jpg",
+    "credit": "ajay_suresh",
+    "license": "CC BY 2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Blank_Street_Coffee_%2854572250614%29.jpg",
+    "date": "2025-06-05",
+    "boxes": [
+      [
+        242,
+        268,
+        284,
+        303
+      ],
+      [
+        1555,
+        230,
+        1575,
+        251
+      ]
+    ],
+    "description": "Manhattan storefront. A white dome on brick to the left and a small dome under the ledge at the upper right. The rectangular fixture on the left is a light.",
+    "lat": null,
+    "lng": null
+  }
+]
