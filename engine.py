@@ -22,6 +22,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 import addresses
 import businesses
+import report
 import westkite
 
 ROOT = Path(__file__).resolve().parent
@@ -81,8 +82,13 @@ def postal(address):
         parts.pop()
     if len(parts) < 3 or not re.match(r"^\d[\w/-]*\s+.*[A-Za-z]", parts[0]):
         return False
-    match = re.search(r"\b([A-Z]{2})(?:,)?\s+\d{5}(?:-\d{4})?$", ", ".join(parts).upper())
-    return bool(match and match.group(1) in US_STATES and re.search("[A-Za-z]", parts[1]))
+    # Street, then a city of letters only, then a real state and a non-zero ZIP.
+    match = re.fullmatch(r".+,\s*([^,]+),\s*([A-Za-z]{2}),?\s+(\d{5})(?:-\d{4})?", ", ".join(parts))
+    if not match:
+        return False
+    city, state, zipcode = match.groups()
+    return bool(state.upper() in US_STATES and zipcode != "00000" and city.strip().upper() not in US_STATES
+                and re.fullmatch(r"[^\W\d_](?:[^\W\d_]|[ .'’-])+", city.strip()))
 
 
 def jpeg(image):
@@ -193,6 +199,7 @@ class Case:
         self.errors = 0
         self.providers = 1 if mode == "sample" else 2
         self.detector_running = False
+        self.settled = False
 
     def message(self, s):
         with self.lock:
@@ -203,8 +210,11 @@ class Case:
         with self.lock:
             self.stages[k] = state
             if state in ("done", "failed"):
-                self.elapsed = round(time.monotonic()-self.t0, 2)
-                self.times[k] = self.elapsed
+                now = round(time.monotonic()-self.t0, 2)
+                self.times.setdefault(k, now)
+                # A later upload re-runs stages. Keep the time the initial search took.
+                if not self.settled and all(v in ("done", "failed") for v in self.stages.values()):
+                    self.settled, self.elapsed = True, now
 
     def begin(self):
         if not self.engine.info["ready"]:
@@ -350,7 +360,9 @@ class Case:
     def ranked(self, fid):
         with self.lock:
             frame = self.frames.get(fid)
-            if not frame or frame["lat"] is None or frame["lng"] is None:
+            if not frame:
+                raise ValueError("Select an image in the current search.")
+            if frame["lat"] is None or frame["lng"] is None:
                 return self.addr[:10]
             return addresses.rank(self.addr,frame["lat"],frame["lng"],frame.get("heading"))
 
@@ -416,7 +428,7 @@ class Case:
         model = [d for d in found if d["model"] != "Manual"]
         manual = [d for d in found if d["model"] == "Manual"]
         tally = lambda rows, status: sum(d["status"] == status for d in rows)
-        premises = {" ".join(d["address"].casefold().split()) for d in found if d["status"] == "confirmed"}
+        premises = {report.canonical(d["address"]) for d in found if d["status"] == "confirmed"}
         return dict(run_id=state["id"], mode=state["mode"], running=state["running"], stages=state["stages"],
                     detector=state["detector"]["model"], detector_ready=state["detector"]["ready"],
                     elapsed_seconds=state["elapsed"], first_image_seconds=state["times"].get("first_image"),

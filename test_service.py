@@ -14,7 +14,7 @@ from PIL import Image
 
 import report
 from app import Handler
-from engine import Engine
+from engine import Engine, postal
 
 ADDRESS = "123 Main St, Boston, MA 02110"
 LAT, LNG = 42.3555, -71.0565
@@ -206,6 +206,49 @@ class LiveCase(unittest.TestCase):
         counts = new.snapshot()["counts"]
         self.assertEqual((counts["confirmed"], counts["rejected"], counts["manual"]), (0, 0, 0))
 
+    def test_postal_address_needs_a_city_state_and_real_zip(self):
+        for good in (ADDRESS, "123 Main St, Apt 4, Boston, MA 02110", "1 Elm Ave, St. Louis, MO, 63101-1234",
+                     "9 Oak Rd, Coeur d'Alene, ID 83814, USA", "5 Pine St, Washington, DC 20001"):
+            self.assertTrue(postal(good), good)
+        for bad in ("123 Main St, MA, 02110", "123 Main St, Suite 4, MA 02110", "123 Main St, Boston, MA 00000",
+                    "123 Main St, Boston, ZZ 02110", "123 Main St, Boston, MA", "Main St, Boston, MA 02110",
+                    "123 Main St, MA, MA 02110", "123 Main St Boston MA 02110"):
+            self.assertFalse(postal(bad), bad)
+
+    def test_address_ranking_refuses_a_frame_from_another_case(self):
+        old, state = self.live()
+        new = self.engine.start("live", LAT, LNG)
+        settle(new)
+        with self.assertRaises(ValueError):
+            new.ranked(state["frames"][0]["id"])
+        self.assertIsInstance(new.ranked(new.snapshot()["frames"][0]["id"]), list)
+
+    def test_late_upload_keeps_the_initial_search_time(self):
+        run, state = self.live()
+        time.sleep(0.3)
+        run.add(dict(image=Image.new("RGB", (320, 240), "white"), source_url="https://example.org/late",
+                     credit="Test", license="CC0"), uploaded=True)
+        after = settle(run)
+        self.assertEqual(after["counts"]["frames"], 3)
+        self.assertEqual(after["counts"]["analysed"], 3)
+        self.assertEqual((after["elapsed"], after["times"]), (state["elapsed"], state["times"]))
+
+    def test_report_keeps_source_links_with_numeric_photo_ids(self):
+        photo = "https://commons.wikimedia.org/wiki/File:Main_Street_(7175289540).jpg"
+        for url, kept in ((photo, True), ("https://example.org/p?call=212-555-0123", False),
+                          ("https://example.org/p#2125550123", False),
+                          ("https://example.org/owner@example.com/photo", False)):
+            run, state = self.live(imagery=lambda lat, lng, limit=10, url=url: iter([dict(
+                image=Image.new("RGB", (640, 480), "gray"), source="Test imagery", source_url=url,
+                credit="Test photographer", license="CC BY-SA 4.0", lat=lat, lng=lng)]))
+            frame = state["frames"][0]
+            run.decide(dict(frame_id=frame["id"], detection_id=frame["detections"][0]["id"], status="confirmed",
+                            address=ADDRESS, proof="Camera above the door numbered 123."))
+            html = report.render(run.snapshot(), run.images.copy())
+            self.assertEqual(html.count("<section>"), 1)
+            self.assertEqual("Source URL unavailable" not in html, kept, url)
+            self.assertEqual(url.split("//")[1][:30] in html, kept, url)
+
     def test_sample_photos_never_enter_a_report(self):
         engine = Engine("owl", detector=FakeDetector)
         run = engine.start("sample")
@@ -295,6 +338,9 @@ class Service(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/report?run_id=" + old["id"])[0], 400)
         self.assertEqual(self.call("GET", "/api/public-sources?run_id=" + old["id"])[0], 400)
         self.assertEqual(self.call("GET", "/api/summary?run_id=" + old["id"])[0], 400)
+        self.assertEqual(self.call("GET", "/api/addresses?frame_id=" + frame["id"])[0], 400)
+        self.assertEqual(self.call("GET", "/api/addresses?run_id=" + old["id"] + "&frame_id=" + new["frames"][0]["id"])[0], 400)
+        self.assertEqual(self.call("GET", "/api/addresses?run_id=" + new["id"] + "&frame_id=" + new["frames"][0]["id"])[0], 200)
         status, summary = self.call("GET", "/api/summary?run_id=" + new["id"])
         self.assertEqual((status, summary["run_id"], summary["views"]), (200, new["id"], 1))
         self.assertEqual(self.call("GET", frame["url"])[0], 400)
