@@ -1,7 +1,9 @@
 // Viewfinder: review one camera proposal. Photo with boxes on the left, review rail on the right.
 // The decision request mirrors the classic app (static/app.js decide()):
 //   POST /api/review {run_id, frame_id, detection_id, status, address, proof}
-// Nothing is confirmed without an address, a typed match note and the reviewer's tick.
+// A reviewed photo-number match can be approved directly. Manual entries
+// still require an explicit match note and the reviewer's checkbox.
+import { addressMatch } from './address-match.js';
 import { esc, score, day, crop, statusPill } from './ui.js';
 
 // Drafts survive re-renders and remounts (every hash change remounts the view).
@@ -64,6 +66,7 @@ export function mount(root, ctx, args) {
   root.appendChild(host);
 
   let alive = true, built = false, busy = false, error = '', loaded = false, failed = false;
+  let match = null;
   let emptyFrame = null, stageFrame = null, stageKey = null, railKey = null;
   let cropNode = null, cropFor = null, addrKey = null, addr = { status: 'idle', rows: [] }, top = [];
   let cur = { list: [], idx: -1, det: null, frame: null, frames: [] };
@@ -108,6 +111,7 @@ export function mount(root, ctx, args) {
     const detection = cur.det?.id ?? null;
     if (store.selected.frame !== cur.frame.id || store.selected.detection !== detection) {
       store.select({frame: cur.frame.id, detection, business: null});
+      syncDock();
     }
   }
 
@@ -295,7 +299,10 @@ export function mount(root, ctx, args) {
   function renderRail() {
     const { det, frame, list, idx } = cur;
     const sample = store.state.mode === 'sample';
-    const key = JSON.stringify([det ? [det.id, det.status, det.address, det.proof, det.label, det.score, det.address_source, det.address_url] : frame.id, idx, list.length, sample]);
+    const hint = store.state.checks?.drafts?.[frame.id];
+    const next = addressMatch(store.state, frame, det);
+    const key = JSON.stringify([next?.key, hint?.reason, store.state.auto_review?.state, det ? [det.id, det.status, det.address, det.proof, det.label, det.score, det.address_source, det.address_url] : frame.id, idx, list.length, sample]);
+    match = next;
     if (key !== railKey) { railKey = key; buildRail(sample); }
     if (!sample && det && det.status === 'pending') loadAddresses(frame);
     syncDock();
@@ -331,7 +338,25 @@ export function mount(root, ctx, args) {
       dock += `<div class="vf-actions"><button type="button" class="btn danger" data-act="reject">Reject</button>
         <button type="button" class="btn accent" data-step="1"${list.length < 2 ? ' disabled' : ''}>Next proposal</button></div>`;
     } else if (det.status === 'pending') {
-      html += `<div class="vf-form">
+      const hint = store.state.checks?.drafts?.[frame.id];
+      const pending = store.state.running || ['running','waiting'].includes(store.state.auto_review?.state);
+      const manual = draft.edited || draft.address || draft.proof;
+      if (match) {
+        html += `<section class="vf-match">
+          <div class="eyebrow">Number match · verify in photo</div>
+          <strong>${esc(match.address)}</strong>
+          <div class="vf-number"></div>
+          <p>Number ${esc(match.number)} matches one ${link(match.url, match.source)} record.</p>
+          <button type="button" class="vf-custom" data-act="edit-match">Use a different address</button>
+        </section>`;
+      } else {
+        const why = pending ? 'Checking the photo for a building number…' :
+          !hint?.address ? hint?.reason || 'No unique number match. Check the building in the photo.' :
+          frame.detections.length > 1 ? 'Multiple proposals in this photo. Match each fixture to its building.' :
+          'This address needs a separate check.';
+        html += `<p class="vf-why">${esc(why)}</p>`;
+      }
+      html += `<div class="vf-form"${match && !manual ? ' hidden' : ''}>` + `
         <label class="vf-label" for="vf-address">Which address is this building?</label>
         <input id="vf-address" class="vf-input" data-f="address" type="text" maxlength="220" autocomplete="off" spellcheck="false" placeholder="Number, street, city, state ZIP" value="${esc(draft.address)}">
         <div class="vf-cands" role="group" aria-label="Nearby address records"></div>
@@ -339,7 +364,7 @@ export function mount(root, ctx, args) {
         <input id="vf-proof" class="vf-input" data-f="proof" type="text" maxlength="500" autocomplete="off" placeholder="Name on canopy matches the city hotel list" value="${esc(draft.proof)}">
         <label class="vf-check"><input type="checkbox" data-f="seen"${draft.seen ? ' checked' : ''}><span>I can see the camera and verify this address.</span></label>
       </div>`;
-      dock += `<p class="vf-need mono" id="vf-need"></p>
+      dock += `<p class="vf-need" id="vf-need"></p>
         <div class="vf-actions">
           <button type="button" class="btn danger" data-act="reject" data-f="reject" title="Reject (R)">Reject</button>
           <button type="button" class="btn accent" data-act="confirm" data-f="confirm" aria-describedby="vf-need" disabled>Confirm camera</button>
@@ -356,6 +381,16 @@ export function mount(root, ctx, args) {
     }
     $.body.innerHTML = html;
     $.dock.innerHTML = dock;
+    if (match && q('.vf-number')) {
+      q('.vf-number').appendChild(crop(frame, match.box));
+      const edited = draft.edited || draft.address || draft.proof;
+      if (edited) q('.vf-match').hidden = true;
+      else {
+        const btn = q('[data-act="confirm"]');
+        btn.dataset.act = 'approve-match';
+        btn.textContent = 'Approve camera & address';
+      }
+    }
 
     if (cropFor !== det.id && Array.isArray(det.box) && det.box.length >= 4) { cropNode = crop(frame, det.box); cropFor = det.id; }
     if (cropNode) q('.vf-crop').appendChild(cropNode);
@@ -403,10 +438,14 @@ export function mount(root, ctx, args) {
   function renderCands() {
     const box = q('.vf-cands');
     if (!box) return;
-    top = addr.rows.filter(r => r && r.complete && r.address).slice(0, 5);
+    const query = q('#vf-address')?.value.trim().toLowerCase() || '';
+    const terms = query.split(/[ ,]+/).filter(Boolean);
+    const rows = addr.rows.filter(r => r && r.complete && r.address);
+    const selected = rows.some(r => r.address.toLowerCase() === query);
+    top = rows.filter(r => selected || terms.every(t => r.address.toLowerCase().includes(t))).slice(0, 5);
     if (!top.length) {
       box.innerHTML = `<p class="vf-quiet">${addr.status === 'loading' || addr.status === 'idle' ? 'Looking up nearby addresses…'
-        : addr.status === 'searching' ? 'Searching public address records…' : 'No address records near this photo'}</p>`;
+        : addr.status === 'searching' ? 'Searching public address records…' : rows.length && query ? 'No matching record. You can enter a verified address.' : 'No address records near this photo'}</p>`;
       return;
     }
     box.innerHTML = top.map((r, i) => `<button type="button" class="vf-cand" data-cand="${i}" data-f="cand${i}" aria-pressed="false" title="${esc(r.address + ' · ' + (r.source || 'Public record'))}">` +
@@ -427,13 +466,38 @@ export function mount(root, ctx, args) {
     return !!(store.state?.id === run && store.state.mode === 'live' &&
       d && loaded && !busy && d.seen && d.address.trim() && d.proof.trim().length >= 5);
   }
+  function showManual() {
+    const d = draftOf(cur.det.id);
+    d.edited = true;
+    const card = q('.vf-match');
+    if (card) card.hidden = true;
+    const form = q('.vf-form');
+    if (form) form.hidden = false;
+    const btn = q('[data-act="approve-match"]');
+    if (btn) btn.dataset.act = 'confirm';
+    syncDock();
+  }
+  function canApprove() {
+    const d = drafts.get(cur.det?.id);
+    return !!(match && loaded && !busy && d && !d.address && !d.proof && !d.edited &&
+      store.state?.id === run && cur.det?.status === 'pending' &&
+      $.img.getAttribute('src') === cur.frame.url && $.img.naturalWidth === cur.frame.width &&
+      $.img.naturalHeight === cur.frame.height && store.selected.detection === cur.det.id &&
+      store.selected.frame === cur.frame.id && q('.vf-box.is-current')?.dataset.detection === cur.det.id);
+  }
   function syncDock() {
     if (!built || !$.dock) return;
     const err = $.dock.querySelector('.vf-error');
     if (err) { err.textContent = error; err.hidden = !error; }
     const confirm = $.dock.querySelector('[data-act="confirm"]'), need = $.dock.querySelector('.vf-need');
     if (confirm) { confirm.disabled = !canConfirm(); confirm.textContent = busy ? 'Saving…' : 'Confirm camera'; }
-    if (need && cur.det) {
+    const quick = $.dock.querySelector('[data-act="approve-match"]');
+    if (quick) {
+      quick.disabled = !canApprove();
+      quick.textContent = busy ? 'Saving…' : 'Approve camera & address';
+      need.textContent = !loaded ? 'Waiting for the original photo.' :
+        'Approve only if you can see the camera on ' + match.address + ' and verify the number.';
+    } else if (need && cur.det) {
       const d = draftOf(cur.det.id), missing = [];
       if (!loaded) missing.push(failed ? 'a photo that loads' : 'the photo');
       if (!d.address.trim()) missing.push('address');
@@ -444,17 +508,23 @@ export function mount(root, ctx, args) {
     for (const b of $.dock.querySelectorAll('[data-act="reject"],[data-act="reopen"]')) b.disabled = busy;
   }
 
-  async function decide(status) {
+  async function decide(status, proposed = null) {
     const det = cur.det, frame = cur.frame;
     if (busy || !alive || !built || !det || !frame || store.state?.id !== run) return;
     const draft = draftOf(det.id);
-    const address = status === 'confirmed' ? draft.address.trim() : '';
-    const proof = status === 'confirmed' ? draft.proof.trim() : '';
-    if (status === 'confirmed' && !canConfirm()) { error = 'Enter a postal address and a building match, then tick the box.'; return syncDock(); }
+    const address = proposed?.address || (status === 'confirmed' ? draft.address.trim() : '');
+    const proof = proposed?.proof || (status === 'confirmed' ? draft.proof.trim() : '');
+    if (status === 'confirmed' && !(proposed ? canApprove() : canConfirm())) { error = 'Enter a postal address and a building match, then tick the box.'; return syncDock(); }
     if (status === 'pending') drafts.set(det.id, { address: draft.address || det.address || '', proof: draft.proof || det.proof || '', seen: false });
     busy = true; error = ''; syncDock();
     let saved = false;
     try {
+      if (proposed) {
+        await store.refresh();
+        if (!alive || !built || !loaded || store.state?.id !== run || cur.det?.id !== det.id ||
+            store.selected.detection !== det.id || match?.key !== proposed.key || draft.edited ||
+            location.hash !== '#' + route(det.id)) throw new Error('The match changed. Check the latest photo and address.');
+      }
       const response = await store.api('review', { run_id: run, frame_id: frame.id, detection_id: det.id, status, address, proof });
       if (store.state?.id !== run) return;
       if (response.id !== run) throw new Error('This search has changed. Refresh the review.');
@@ -513,12 +583,17 @@ export function mount(root, ctx, args) {
       const row = top[Number(d.cand)];
       if (!row || !cur.det) return;
       if (draftOf(cur.det.id).address !== row.address) uncheck();
+      draftOf(cur.det.id).edited = true;
       draftOf(cur.det.id).address = row.address;
       const input = q('[data-f="address"]'), proof = q('[data-f="proof"]');
       if (input) input.value = row.address;
       error = ''; markCands(); syncDock();
       if (proof) proof.focus();
-    } else if (d.act === 'confirm') decide('confirmed');
+    } else if (d.act === 'edit-match') {
+      showManual();
+      q('#vf-address').focus();
+    } else if (d.act === 'approve-match' && match) decide('confirmed', match);
+    else if (d.act === 'confirm') decide('confirmed');
     else if (d.act === 'reject') decide('rejected');
     else if (d.act === 'reopen') decide('pending');
   }
@@ -526,7 +601,8 @@ export function mount(root, ctx, args) {
     const k = e.target && e.target.getAttribute && e.target.getAttribute('data-f');
     if (!cur.det || !k) return;
     const d = draftOf(cur.det.id);
-    if (k === 'address') { if (d.address !== e.target.value) uncheck(); d.address = e.target.value; markCands(); }
+    if (k === 'address' || k === 'proof') d.edited = true;
+    if (k === 'address') { if (d.address !== e.target.value) uncheck(); d.address = e.target.value; if (e.type === 'input') renderCands(); }
     else if (k === 'proof') { if (d.proof !== e.target.value) uncheck(); d.proof = e.target.value; }
     else if (k === 'seen') d.seen = !!e.target.checked;
     else return;
@@ -548,7 +624,7 @@ export function mount(root, ctx, args) {
     else if (!built) return;
     else if (k === 'n' || k === 'j') step(1);
     else if (k === 'p' || k === 'k') step(-1);
-    else if (k === 'a') { const a = q('[data-f="address"]'); if (!a) return; a.focus(); }
+    else if (k === 'a') { const a = q('[data-f="address"]'); if (!a) return; if (match && q('.vf-form').hidden) showManual(); a.focus(); }
     else if (k === 'r') { if (!cur.det || cur.det.status !== 'pending') return; decide('rejected'); }
     else if (k === 'f') fit();
     else if (k === 'z') zoomBox();

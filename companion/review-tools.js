@@ -25,6 +25,10 @@
     @media(max-width:1080px){main>nav{height:auto;min-height:62px;flex-wrap:wrap}main>nav .status{flex-wrap:wrap;margin:5px 0}}
     @media(max-width:360px){header .brand span{display:none}header{grid-template-columns:minmax(0,1fr) auto}#search{min-width:0}}
     .case-links a:hover{text-decoration:underline}
+    #frontageDraft{margin:10px 0;padding:10px 12px;background:#edf3ed;border-left:3px solid var(--green);border-radius:3px}
+    #frontageDraft strong{display:block;overflow-wrap:anywhere;font-size:14px}
+    #frontageDraft p{margin:4px 0;color:#38453c}
+    #frontageDraft button{height:30px;padding:0;color:var(--green);font-size:13px;text-decoration:underline;text-underline-offset:3px}
     #overlay #detailPass{background:#171916ed;border:1px solid #ffffff30;font-weight:500}
     #overlay #detailPass:hover{background:#383b36}
     #overlay #detailPass:disabled{opacity:.87}
@@ -101,6 +105,7 @@
   const target = new URLSearchParams(location.search);
   let deepLink = target.has('frame'), session = null, review = null, notified = false;
   const progress = document.getElementById('progress');
+  const declined = new Set();
   function openTarget() {
     if (!deepLink || !state) return;
     deepLink = false;
@@ -126,6 +131,7 @@
     if (!state) return;
     if (state.id !== session) {
       session = state.id;
+      declined.clear();
       review = null;
       notified = false;
       for (const link of shortcuts.querySelectorAll('a')) {
@@ -157,10 +163,86 @@
       if (review.added && !touched) notify('Detail scan added '+review.added+' for final review. No automatic confirmations.');
     }
   }
+  // A server draft matches digits to one public record. Neither the digits
+  // nor a fixture cross-check establish that both belong to the same building.
+  function frontage() {
+    const frame = state && current(), mark = frame && chosen();
+    const hint = state?.checks?.drafts?.[frame?.id];
+    if (!mark || !isLive() || mark.status !== 'pending' || !hint?.address ||
+        state.running || state.addresses_partial || ['waiting','running'].includes(review?.state) ||
+        frame.detections.filter(d => d.status === 'pending').length !== 1 ||
+        !['KartaView','Wikimedia Commons'].includes(frame.source) ||
+        !/^(?:OWLv2|YOLOE)/.test(mark.model)) return;
+    const box = hint.box;
+    if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isInteger) ||
+        box[0] < 0 || box[1] < 0 || box[2] <= box[0] || box[3] <= box[1] ||
+        box[2] > frame.width || box[3] > frame.height) return;
+    const number = hint.address.match(/^[1-9]\d{1,4}\b/)?.[0];
+    if (!number) return;
+    const matches = state.addresses.filter(r => r.address?.match(/^\d+/)?.[0] === number);
+    const row = matches[0];
+    if (matches.length !== 1 || !row.complete || !row.source || row.address !== hint.address ||
+        (row.source_url || '') !== hint.source_url) return;
+    const local = state.checks.grounding?.[mark.id]?.verdict;
+    const opinion = state.checks.opinions?.[mark.id]?.verdict;
+    if (local === 'conflict' || opinion === 'other_fixture' || hint.property_status === 'no_exact_match') return;
+    return {key:draftKey(), address:hint.address, source:row.source, number,
+      automatic:review?.state === 'complete' && local === 'supported' && !!hint.source_url &&
+        (!opinion || opinion === 'camera_like') && (!hint.property_status || hint.property_status === 'street_match')};
+  }
+
+  function suggestAddress() {
+    const form = document.getElementById('decision');
+    if (!form || busy || scanning) return;
+    const field = form.querySelector('#address'), proof = form.querySelector('#proof'), seen = form.querySelector('#seen');
+    if (!field || !proof || !seen) return;
+    const hint = frontage();
+    let note = form.querySelector('#frontageDraft');
+    // Update Classic's source line only. A bubbling input would record a
+    // reviewer edit and could change which candidate the UI selects next.
+    const fill = value => { field.value = value; field.oninput?.(); };
+    const pristine = () => !drafts.has(draftKey()) && !proof.value && !seen.checked;
+    if (note && (!hint || note.dataset.key !== hint.key || note.dataset.address !== hint.address)) {
+      if (note.dataset.applied && pristine() && field.value === note.dataset.address) fill('');
+      note.remove();
+      note = null;
+    }
+    if (!hint || note || !pristine() || field.value || chosen().address) return;
+    note = document.createElement('div');
+    note.id = 'frontageDraft';
+    note.dataset.key = hint.key;
+    note.dataset.address = hint.address;
+    const title = document.createElement('strong'), explanation = document.createElement('p');
+    const action = document.createElement('button');
+    action.type = 'button';
+    explanation.textContent = 'Number ' + hint.number + ' matches one ' + hint.source +
+      ' record. Check that the number and fixture belong to the same building.';
+    note.append(title, explanation, action);
+    form.querySelector('h3').after(note);
+    function show(applied) {
+      note.dataset.applied = applied ? 'yes' : '';
+      title.textContent = applied ? 'Suggested address · verify before confirming' : hint.address;
+      action.textContent = applied ? 'Undo suggestion' : 'Use suggestion';
+      if (applied) fill(hint.address);
+    }
+    show(hint.automatic && !declined.has(hint.key) && !form.contains(document.activeElement));
+    action.onclick = () => {
+      if (busy || scanning || !note.isConnected || !pristine()) return;
+      const next = frontage();
+      if (next?.key !== hint.key || next.address !== hint.address) return;
+      if (note.dataset.applied && field.value === hint.address) {
+        declined.add(hint.key);
+        fill('');
+        show(false);
+      } else if (!field.value) show(true);
+    };
+    form.addEventListener('input', () => note.remove(), {once:true});
+  }
   function update() {
     if (deepLink && state) openTarget();
     followReview();
     followCompletion();
+    suggestAddress();
     const f = state && current();
     if (f) counter.dataset.counter = counter.textContent.replace(/^FRAME\s+/, '').replace(/\s/g, '');
     scan.hidden = !(f && isLive() && ['KartaView','Wikimedia Commons'].includes(f.source) && state.detector?.ready);

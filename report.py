@@ -23,19 +23,27 @@ def _text(value):
     return escape(_CONTACT.sub("[contact omitted]", str(value or "")))
 
 
-def _link(url, label=None):
+def _safe_url(url):
     url = (url or "").strip()
     try:
         parts = urlsplit(url)
-        if (parts.scheme in ("http", "https") and parts.hostname and not parts.username
+        if (parts.scheme in ("http", "https") and parts.hostname and parts.username is None
+                and parts.password is None
                 and not re.search(r'[\s\x00-\x1f"<>\\]', url)
                 and not _EMAIL.search(unquote(url)) and not _RESTRICTED.search(unquote(url))
                 # Photo IDs in a path look like phone numbers. Screen only the query and fragment for those.
                 and not _CONTACT.search(unquote(parts.query + " " + parts.fragment))):
-            return f'<a href="{escape(url)}" rel="noreferrer">{escape(url) if label is None else _text(label)}</a>'
+            return url
     except ValueError:
         pass
-    return _text(label)
+    return ""
+
+
+def _link(url, label=None):
+    url = _safe_url(url)
+    if not url:
+        return _text(label)
+    return f'<a href="{escape(url)}" rel="noreferrer">{escape(url) if label is None else _text(label)}</a>'
 
 
 _STYLE = """
@@ -52,6 +60,11 @@ header span{color:#e5e4dc}
 small,.head,header span,figcaption{font:600 11px/1.3 Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
 h1,p,figure,blockquote{margin:0}
 h1{font-size:30px;line-height:1.13;letter-spacing:-.04em}
+.trail{border-left:3px solid #ff692f;background:#f7f6f1;padding:9px 13px;margin-top:14px;
+  break-inside:avoid;break-after:avoid;font-size:13px;color:#50534e}
+.trail small{color:#8e330e}.trail p{margin-top:4px}
+.trail a{font-weight:550}.trail b{color:#191b19}
+figure:target{outline:2px solid #ff692f;outline-offset:3px}
 section{padding:18px 0;border-top:1px solid #cccfc7;break-inside:avoid}
 section:first-of-type{margin-top:17px}
 .pair{display:grid;grid-template-columns:1.7fr 1fr;gap:12px}
@@ -77,6 +90,8 @@ body,main,article{margin:0;padding:0;max-width:none;background:white;box-shadow:
 article+article{break-before:page}
 header{padding:2mm 4mm}header strong{font-size:15pt}
 .head{margin:4mm 0 1.5mm}h1{font-size:18pt}
+.trail{font-size:8.5pt;padding:1.5mm 3mm;margin-top:2.5mm;line-height:1.25}
+.trail small{font-size:8pt}.trail p{margin-top:.6mm}figure:target{outline:none}
 section,section:first-of-type{margin:0;padding:3.5mm 0}
 section:first-of-type{margin-top:3mm}
 figure svg{height:83mm}
@@ -88,7 +103,7 @@ blockquote{font-size:11pt;padding:2mm 3mm}
 .single figure:first-child svg{height:102mm}
 .single figure:last-child svg{height:57mm}
 .single .by{margin-top:0}
-.multi figure svg{height:51mm}
+.multi figure svg{height:42mm}
 .multi .by,.multi aside{margin:1.6mm 0}
 .multi blockquote{font-size:9pt;padding:1mm 2mm}
 .dense section{display:grid;grid-template-columns:1.05fr 1fr;gap:3mm;padding:2.5mm 0}
@@ -130,7 +145,7 @@ def _views(frame_id, size, box, index):
                       for color, sw in (("#151515", 4), ("#ff692f", 2)))
     return f"""
     <div class="pair">
-      <figure><figcaption>{index:02} / Full frame · {width} × {height} px</figcaption>
+      <figure id="figure-{index:02}"><figcaption>{index:02} / Full frame · {width} × {height} px</figcaption>
         <svg role="img" aria-label="Full frame with the camera outlined" viewBox="0 0 {width} {height}">
           <use href="#{frame_id}"/>{outline}</svg></figure>
       <figure><figcaption>Camera crop · {cw} × {ch} px</figcaption>
@@ -138,6 +153,36 @@ def _views(frame_id, size, box, index):
           <clipPath id="clip{index}"><rect x="{left}" y="{top}" width="{cw}" height="{ch}"/></clipPath>
           <use href="#{frame_id}" clip-path="url(#clip{index})"/></svg></figure>
     </div>"""
+
+
+def _trail(hits, start):
+    """Index only this premises' printable figures. A source URL is not a camera ID."""
+    sources = {}
+    for index, (ref, _, _, frame, _) in enumerate(hits, start):
+        url = _safe_url(frame.get("source_url"))
+        # Keep query identifiers (e.g. Commons curid), ignore page fragments.
+        # Missing links can only be grouped within the same displayed frame.
+        key = url.partition("#")[0] if url else ref
+        sources.setdefault(key, []).append((index, ref, frame, url))
+
+    rows = []
+    for entries in sources.values():
+        _, _, first, url = entries[0]
+        figures = ", ".join(f'<a href="#figure-{i:02}">Fig. {i:02}</a>' for i, *_ in entries)
+        dates = dict.fromkeys(_text(frame.get("date")) or "Date unknown" for _, _, frame, _ in entries)
+        source = _link(url, first.get("source") or "Photo source") if url else "Source link unavailable"
+        repeat = ""
+        if len(entries) > 1:
+            same_frame = len({ref for _, ref, _, _ in entries}) == 1
+            repeat = " · Crops from one frame" if same_frame else " · Shared source link"
+        rows.append(f'<p>{figures} · {", ".join(dates)} · {source}{repeat}</p>')
+
+    total = len(hits)
+    links = sum(bool(entries[0][3]) for entries in sources.values())
+    return (f'<div class="trail"><small>Evidence trail</small> · <b>{total} '
+            f'{"figure" if total == 1 else "figures"} · {links} '
+            f'{"source link" if links == 1 else "source links"}</b>{"".join(rows)}'
+            '<p>Grouped by address only. Camera identity, ownership and field of view remain unverified.</p></div>')
 
 
 def _finding(index, ref, size, box, frame, item):
@@ -266,13 +311,14 @@ def render(state: dict, images: dict[str, bytes]) -> str:
     for number, hits in enumerate(groups.values(), 1):
         address = _text(" ".join(hits[0][-1]["address"].split()))
         layout = "multi dense" if len(hits) > 2 else "multi" if len(hits) == 2 else "single"
+        trail = _trail(hits, index + 1)
         sections = []
         for hit in hits:
             index += 1
             sections.append(_finding(index, *hit))
         pages.append(f'<article class="{layout}">{header}<div class="head"><span>{progress}{location}</span>'
                      f'<span>Premises {number:02} / {len(groups):02}</span></div>'
-                     f'<h1>{address}</h1>{"".join(sections)}{footer}</article>')
+                     f'<h1>{address}</h1>{trail}{"".join(sections)}{footer}</article>')
     if not pages:
         if state.get("mode") == "sample":
             message = "Sample images are for practice. Run a live search to produce an evidence report."

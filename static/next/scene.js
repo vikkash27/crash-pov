@@ -121,21 +121,21 @@ function city(lat, lng, markers, polygons = null) {
     }
     selected.add(nearest);
   }
-  // Canvas 2D needs painter's order. WebGL uses the depth buffer.
-  if (polygons) lots.sort((a, b) => (b.y - a.y) * c - (b.x - a.x) * s);
   for (const lot of lots) {
     const { x, y, w, h, z } = lot;
     const active = selected.has(lot);
     const base = corners(x, y, w, h, 0),
       roof = corners(x, y, w, h, z);
-    // From the south only the south and east walls are visible.
+    // The orbit can expose any side. Keep the roof last for Canvas 2D.
     quad(base[0], base[1], roof[1], roof[0], active ? [113, 74, 27] : [19, 19, 21]);
     quad(base[1], base[2], roof[2], roof[1], active ? [79, 52, 22] : [14, 14, 16]);
+    quad(base[2], base[3], roof[3], roof[2], active ? [91, 60, 23] : [17, 17, 19]);
+    quad(base[3], base[0], roof[0], roof[3], active ? [121, 81, 32] : [21, 21, 23]);
     const g = 23 + random() * 5;
     quad(...roof, active ? [177, 118, 43] : [g, g, g + 3]);
     if (polygons) continue;
     outline(roof, active ? amber : [67, 67, 70]);
-    for (let k = 0; k < 3; k++) line(base[k], roof[k], active ? amber : [39, 39, 42]);
+    for (let k = 0; k < 4; k++) line(base[k], roof[k], active ? amber : [39, 39, 42]);
     if (random() < 0.68) outline(corners(x, y, w * 0.48, h * 0.4, z), active ? amber : [44, 44, 47]);
     for (let level = 2.6; level < z - 1; level += 3.4) {
       for (let k = -2; k <= 2; k++) {
@@ -345,9 +345,10 @@ function renderer(gl) {
       gl.uniform1i(u.earth, 0);
       gl.uniform1f(u.scale, scale);
       gl.uniform1f(u.tilt, tilt);
-      gl.uniform3f(u.right, 1, 0, 0);
-      gl.uniform3f(u.up, 0, tilt, lift);
-      gl.uniform3f(u.front, 0, -lift, tilt);
+      const { c, s } = view;
+      gl.uniform3f(u.right, c, s, 0);
+      gl.uniform3f(u.up, -s * tilt, c * tilt, lift);
+      gl.uniform3f(u.front, s * lift, -c * lift, tilt);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       draw('faces', gl.TRIANGLES, blend);
@@ -366,7 +367,7 @@ function renderer(gl) {
 // Paint on state changes and during a flight, leaving idle frames static.
 function canvasRenderer(ctx) {
   const { grid, dots } = globe();
-  let cityKey, polygons;
+  let cityKey, polygons, bearing;
   function dot(x, y, r, color) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -423,18 +424,31 @@ function canvasRenderer(ctx) {
       polygons = [];
       city(view.targetLat / rad, view.targetLng / rad, markers, polygons);
       cityKey = view.cityKey;
+      bearing = null;
     }
     const lift = Math.sqrt(1 - tilt * tilt);
+    const { c, s } = view;
+    if (bearing !== view.angle) {
+      // Draw the far walls first as the camera rotates around the blocks.
+      for (const face of polygons) {
+        face.depth = face.points.reduce((sum, [x, y]) => sum + c * y - s * x, 0);
+      }
+      polygons.sort((a, b) => b.depth - a.depth);
+      bearing = view.angle;
+    }
     ctx.strokeStyle = '#343436';
     ctx.lineWidth = 0.8;
     for (const { points, fill } of polygons) {
       const [x, y] = points[0];
-      if (Math.abs(x) * scale > width / 2 + 50 * scale || Math.abs(y) * scale * tilt > height / 2 + 75 * scale)
+      const sx = cx + (c * x + s * y) * scale;
+      const sy = cy - (c * y - s * x) * scale * tilt;
+      if (sx < -50 * scale || sx > width + 50 * scale || sy < -75 * scale || sy > height + 75 * scale)
         continue;
       ctx.globalAlpha = blend * (1 - smooth(110, 420, hypot(x, y)));
       ctx.fillStyle = fill;
       ctx.beginPath();
-      for (const [east, north, z] of points) ctx.lineTo(east * scale, -(north * tilt + z * lift) * scale);
+      for (const [east, north, z] of points)
+        ctx.lineTo((c * east + s * north) * scale, -((c * north - s * east) * tilt + z * lift) * scale);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -452,8 +466,8 @@ function canvasRenderer(ctx) {
     for (const m of markers.values()) {
       const crash = m.kind === 'crash';
       dot(
-        m.east * scale,
-        -m.north * scale * tilt,
+        (c * m.east + s * m.north) * scale,
+        -(c * m.north - s * m.east) * scale * tilt,
         crash ? 4.5 : 2.5,
         crash || m.selected ? '#ffb44a' : '#cececc'
       );
@@ -494,6 +508,10 @@ export function createScene(canvas, options = {}) {
     selection = '';
   const markers = new Map(),
     listeners = new Set();
+  const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+  const ground = () => ({ east: 0, north: 0, angle: 0, tilt: null, zoom: 1 });
+  let street = ground(), earth = null, drag = null;
+  let left = 0, top = 0;
 
   // The camera and HTML labels share a single CSS-pixel transform. Oscillating
   // longitude keeps the target on the near hemisphere even if Earth is left open.
@@ -516,14 +534,18 @@ export function createScene(canvas, options = {}) {
     const blend = smooth(0.29, 0.62, t);
     const descent = smooth(0.24, 1, t);
     const orbit = reduced ? 0 : sin(elapsed / 22000);
-    const lat = targetLat,
-      lng = targetLng + orbit * 0.13 * (1 - smooth(0, 0.36, t));
-    const cx = width * (0.5 + 0.13 * smooth(480, 1050, width) * (1 - smooth(0, 0.55, t)));
-    const cy = height * 0.5;
-    const radius = Math.min(height * 0.394, width * 0.34) * (1 + 6 * smooth(0, 0.74, t) ** 2);
-    const scale =
+    const globeWeight = 1 - smooth(0, 0.36, t);
+    const lat = targetLat + (earth ? earth.lat - targetLat : 0) * globeWeight;
+    const lng = targetLng + (earth ? earth.longitudeOffset : orbit * 0.13) * globeWeight;
+    const radius = Math.min(height * 0.394, width * 0.34) * (1 + 6 * smooth(0, 0.74, t) ** 2) *
+      (1 + ((earth?.zoom ?? 1) - 1) * globeWeight);
+    const scale = (1 + (street.zoom - 1) * descent) *
       (Math.min(width * 0.395, height * 0.314, width * 0.205 + 38) * (0.235 + 0.765 * descent)) / 100;
-    const tilt = 0.94 - (0.305 + 0.012 * orbit) * descent;
+    const tilt = 0.94 + ((street.tilt ?? (0.635 - 0.012 * orbit)) - 0.94) * descent;
+    const angle = street.angle * descent, c = cos(angle), s = sin(angle);
+    const cx = width * (0.5 + 0.13 * smooth(480, 1050, width) * (1 - smooth(0, 0.55, t))) -
+      (street.east * c + street.north * s) * scale * descent;
+    const cy = height * 0.5 + (street.north * c - street.east * s) * scale * tilt * descent;
     const cityKey = [targetLat, targetLng, selection].join('/');
     return {
       width,
@@ -538,6 +560,7 @@ export function createScene(canvas, options = {}) {
       radius,
       scale,
       tilt,
+      angle, c, s,
       blend,
       t,
       cityKey
@@ -547,16 +570,122 @@ export function createScene(canvas, options = {}) {
   function project(id) {
     const m = markers.get(id);
     if (!m || !view || destroyed) return null;
-    const { cx, cy, radius, lat, lng, scale, tilt, blend } = view;
-    let x = cx + m.east * scale,
-      y = cy - m.north * scale * tilt;
+    const { cx, cy, radius, lat, lng, scale, tilt, blend, c, s } = view;
+    let x = cx + (m.east * c + m.north * s) * scale,
+      y = cy - (m.north * c - m.east * s) * scale * tilt;
     const orbital = blend < 0.5;
     if (orbital) {
       x = cx + radius * cos(targetLat) * sin(targetLng - lng);
       y = cy - radius * (cos(lat) * sin(targetLat) - sin(lat) * cos(targetLat) * cos(targetLng - lng));
     }
-    const visible = (!orbital || m.kind === 'crash') && x >= 0 && x <= width && y >= 0 && y <= height;
-    return { x, y, visible };
+    const facing = sin(lat) * sin(targetLat) + cos(lat) * cos(targetLat) * cos(targetLng - lng);
+    const visible = (!orbital || (m.kind === 'crash' && facing > 0.02)) &&
+      x >= 0 && x <= width && y >= 0 && y <= height;
+    return { x: x + left, y: y + top, visible };
+  }
+
+  // Navigation changes the camera only. Keep the search point, distances and
+  // model geometry fixed when the store refreshes or the selection changes.
+  function manual() {
+    if (destroyed || mode === 'flight' || !view) return false;
+    if (transition) {
+      transition = null;
+      view = camera();
+    }
+    if (mode === 'earth') {
+      earth ??= { lat: view.lat, longitudeOffset: view.lng - targetLng, zoom: 1 };
+    } else street.tilt ??= view.tilt;
+    return true;
+  }
+
+  function redraw() {
+    view = camera();
+    schedule();
+  }
+
+  function pan(dx, dy) {
+    // Invert the same heading, foreshortening and scale used by project().
+    const u = dx / view.scale, v = -dy / (view.scale * view.tilt);
+    street.east -= view.c * u - view.s * v;
+    street.north -= view.s * u + view.c * v;
+    const limit = Math.max(1, hypot(street.east, street.north) / 220);
+    street.east /= limit;
+    street.north /= limit;
+  }
+
+  function rotate(angle) {
+    const key = mode === 'earth' ? 'longitudeOffset' : 'angle';
+    const nav = mode === 'earth' ? earth : street;
+    const a = nav[key] + angle;
+    nav[key] = Math.atan2(sin(a), cos(a));
+  }
+
+  function zoom(factor, x = width / 2, y = height / 2) {
+    if (mode === 'earth') {
+      earth.zoom = clamp(earth.zoom * factor, 0.65, 3.8);
+    } else {
+      // Keep the ground point beneath the cursor stationary during wheel zoom.
+      const next = clamp(street.zoom * factor, 0.6, 5);
+      const k = street.zoom / next - 1;
+      pan((x - width / 2) * k, (y - height / 2) * k);
+      street.zoom = next;
+    }
+  }
+
+  function navigate(action) {
+    if (!['in', 'out', 'reset', 'left', 'right'].includes(action) || !manual()) return false;
+    endDrag();
+    if (action === 'reset') {
+      if (mode === 'earth') earth = { lat: targetLat, longitudeOffset: 0, zoom: 1 };
+      else street = { ...ground(), tilt: 0.635 };
+    } else if (action === 'in' || action === 'out') zoom(action === 'in' ? 1.25 : 0.8);
+    else rotate((action === 'left' ? -1 : 1) * (mode === 'earth' ? -15 : 15) * rad);
+    redraw();
+    return true;
+  }
+
+  function pointerDown(e) {
+    if (drag || e.isPrimary === false || ![0, 2].includes(e.button) || !manual()) return;
+    e.preventDefault();
+    drag = { id: e.pointerId, rotate: e.button === 2 || e.shiftKey, x: e.clientX, y: e.clientY };
+    canvas.dataset.dragging = drag.rotate || mode === 'earth' ? 'rotate' : 'pan';
+    attempt(() => canvas.setPointerCapture(e.pointerId));
+    redraw();
+  }
+
+  function pointerMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (mode === 'earth') {
+      rotate(-dx / (view.radius * Math.max(0.35, cos(earth.lat))));
+      earth.lat = clamp(earth.lat + dy / view.radius, -Math.PI / 2, Math.PI / 2);
+    } else if (drag.rotate) {
+      rotate(dx * 0.006);
+      street.tilt = clamp(street.tilt + dy * 0.0025, 0.36, 0.98);
+    } else pan(dx, dy);
+    redraw();
+  }
+
+  function endDrag(e) {
+    if (!drag || (e?.pointerId != null && e.pointerId !== drag.id)) return;
+    const { id } = drag;
+    drag = null;
+    delete canvas.dataset.dragging;
+    attempt(() => canvas.releasePointerCapture(id));
+  }
+
+  function wheel(e) {
+    if (e.ctrlKey || e.metaKey || !e.deltaY || drag || !manual()) return;
+    e.preventDefault();
+    const units = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? height : 1;
+    zoom(Math.exp(clamp(-e.deltaY * units * 0.002, -0.65, 0.65)), e.clientX - left, e.clientY - top);
+    redraw();
+  }
+
+  function contextMenu(e) {
+    if (mode !== 'flight') e.preventDefault();
   }
 
   function settle() {
@@ -570,7 +699,7 @@ export function createScene(canvas, options = {}) {
     // Orbit and drift move by fractions of a pixel. Keep full cadence for flights.
     frame = attempt(() =>
       win.requestAnimationFrame(() => {
-        if (idle && !dirty && !transition && mode !== 'flight' && now() - previous < 32) {
+        if (idle && !drag && !dirty && !transition && mode !== 'flight' && now() - previous < 32) {
           frame = null;
           schedule(true);
         } else render();
@@ -603,12 +732,15 @@ export function createScene(canvas, options = {}) {
       }
     }
     for (const fn of [...listeners]) attempt(fn);
-    if (!reduced && ((painter && !painter.static) || transition || mode === 'flight')) schedule(true);
+    const drift = mode === 'earth' ? !earth : street.tilt === null;
+    if (!reduced && ((drift && painter && !painter.static) || transition || mode === 'flight')) schedule(true);
   }
 
   function resize() {
     if (destroyed) return;
     const rect = attempt(() => canvas.getBoundingClientRect());
+    left = rect?.left || 0;
+    top = rect?.top || 0;
     width = rect?.width || canvas?.clientWidth || win.innerWidth || 1;
     height = rect?.height || canvas?.clientHeight || win.innerHeight || 1;
     ratio = Math.min(2, win.devicePixelRatio || 1);
@@ -626,6 +758,9 @@ export function createScene(canvas, options = {}) {
     if (destroyed || !Number.isFinite(point?.lat) || !Number.isFinite(point?.lng)) return;
     if (Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) return;
     if (targetLat === point.lat * rad && targetLng === point.lng * rad) return;
+    endDrag();
+    street = ground();
+    earth = null;
     targetLat = point.lat * rad;
     targetLng = point.lng * rad;
     dirty = true;
@@ -657,6 +792,8 @@ export function createScene(canvas, options = {}) {
 
   function setMode(next, config = {}) {
     if (destroyed || !['earth', 'flight', 'street'].includes(next)) return;
+    if (next === mode && config.animate !== false) return;
+    endDrag();
     if (flight && next !== 'flight') settle();
     const animate = config?.animate && !reduced && mode !== next && next !== 'flight';
     transition = animate ? { from: view.t } : null;
@@ -671,6 +808,7 @@ export function createScene(canvas, options = {}) {
 
   function flyIn() {
     if (destroyed) return Promise.resolve();
+    endDrag();
     if (reduced || !win.requestAnimationFrame) {
       setMode('street');
       return Promise.resolve();
@@ -704,7 +842,7 @@ export function createScene(canvas, options = {}) {
   }
   function visibility() {
     previous = now();
-    if (doc.hidden) pause();
+    if (doc.hidden) { endDrag(); pause(); }
     else schedule();
   }
   function lost(event) {
@@ -727,10 +865,18 @@ export function createScene(canvas, options = {}) {
   const events = [
     [doc, 'visibilitychange', visibility],
     [win, 'resize', resize],
+    [win, 'blur', endDrag],
+    [canvas, 'pointerdown', pointerDown],
+    [canvas, 'pointermove', pointerMove],
+    [canvas, 'pointerup', endDrag],
+    [canvas, 'pointercancel', endDrag],
+    [canvas, 'lostpointercapture', endDrag],
+    [canvas, 'contextmenu', contextMenu],
+    [canvas, 'wheel', wheel, { passive: false }],
     [canvas, 'webglcontextlost', lost],
     [canvas, 'webglcontextrestored', init]
   ];
-  for (const [target, name, fn] of events) attempt(() => target.addEventListener(name, fn));
+  for (const [target, name, fn, config] of events) attempt(() => target.addEventListener(name, fn, config));
   const observer = attempt(() => new win.ResizeObserver(resize));
   attempt(() => observer?.observe(canvas));
   init();
@@ -738,6 +884,7 @@ export function createScene(canvas, options = {}) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    endDrag();
     pause();
     for (const [target, name, fn] of events) attempt(() => target.removeEventListener(name, fn));
     attempt(() => observer?.disconnect());
@@ -746,5 +893,5 @@ export function createScene(canvas, options = {}) {
     dispose();
     settle();
   }
-  return { setMode, setTarget, setMarkers, project, onFrame, flyIn, resize, destroy };
+  return { setMode, setTarget, setMarkers, project, onFrame, flyIn, navigate, resize, destroy };
 }

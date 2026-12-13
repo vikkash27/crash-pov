@@ -23,6 +23,19 @@ _SOURCES = frozenset(('US DOT National Address Database', 'DataSF Enterprise Add
 _NUMBER = re.compile(r'([1-9][0-9]{1,4}) ([^,]+), [^,]+, [A-Z]{2} [0-9]{5}(?:-[0-9]{4})?')
 _HEIGHT_LIMIT = 1800
 _WIDTH_LIMIT = 2560
+_SUFFIXES = {
+    'street': 'st', 'avenue': 'ave', 'boulevard': 'blvd', 'drive': 'dr',
+    'court': 'ct', 'road': 'rd', 'lane': 'ln', 'place': 'pl', 'parkway': 'pkwy',
+    'highway': 'hwy', 'terrace': 'ter', 'circle': 'cir', 'square': 'sq',
+}
+
+
+def _street(tokens):
+    # Only the final word can be a suffix. "St John" must not become "Street John".
+    words = tuple(t.casefold().removesuffix('.') for t in tokens)
+    if len(words) > 1:
+        words = (*words[:-1], _SUFFIXES.get(words[-1], words[-1]))
+    return words
 
 
 def _candidates(rows):
@@ -35,8 +48,8 @@ def _candidates(rows):
             continue
         label = row['address']
         m = _NUMBER.fullmatch(label)
-        if m and not 1900 <= int(m[1]) <= 2099:
-            choices[m[1]].add((label, tuple(m[2].casefold().replace('.', '').split())))
+        if m and any(c.isalpha() for c in m[2]):
+            choices[m[1]].add((label, _street(m[2].split())))
     return {n: next(iter(pairs)) for n, pairs in choices.items() if len(pairs) == 1}
 
 
@@ -52,6 +65,12 @@ def _ocr(image, executable):
         input=stream.getvalue(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         timeout=1.5, env=env, check=True)
     return process.stdout
+
+
+def _readable(token, width, height):
+    left, top, w, h = map(int, token[6:10])
+    return (88 <= float(token[10]) <= 100 and min(w, h) > 0
+            and left >= 2 and top >= 2 and left + w < width - 1 and top + h < height - 1)
 
 
 def _read(tsv, choices, size, crop):
@@ -72,26 +91,30 @@ def _read(tsv, choices, size, crop):
         if number not in choices:
             continue
         address, street = choices[number]
-        if len(words) == 1 and len(number) < 3:
-            continue  # Short standalone numbers are common on speed and parking signs.
+        year = 1900 <= int(number) <= 2099
+        if len(words) == 1 and (year or len(number) < 3):
+            continue  # Dates and short sign numbers need an exact street on this line.
         if len(words) > 1:
-            following = tuple(w[11].decode('utf8', 'replace').casefold().replace('.', '')
-                              for w in words[1:])
+            following = _street(w[11].decode('utf8', 'replace') for w in words[1:])
             if following != street:
                 continue
         try:
+            if not all(_readable(token, width, height) for token in words):
+                continue
             left, top, w, h = map(int, word[6:10])
-            confidence = float(word[10])
         except (ValueError, OverflowError):
             continue
-        if (not 88 <= confidence <= 100 or not 12 <= h <= height * .35
-                or left < 2 or top < 2 or left + w >= width - 1 or top + h >= height - 1
+        if (not 12 <= h <= height * .35
                 or not .2 <= w / (len(number) * h) <= 1.1):
             continue
         box = [x0 + math.floor(left * sx), y0 + math.floor(top * sy),
                x0 + math.ceil((left + w) * sx), y0 + math.ceil((top + h) * sy)]
         # The returned label and number both come from a public address record.
-        matches[number].append(dict(address=address, matched_number=address.split()[0], box=box))
+        hint = dict(address=address, matched_number=address.split()[0], box=box)
+        if year:
+            # Only store the matched public label, never arbitrary OCR output.
+            hint['matched_street'] = address.partition(',')[0].partition(' ')[2]
+        matches[number].append(hint)
     return [rows[0] for rows in matches.values() if len(rows) == 1][:5]
 
 

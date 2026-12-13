@@ -16,7 +16,8 @@ async function styles(names) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const ok = await new Promise(done => {
         const link = document.createElement('link');
-        link.rel = 'stylesheet'; link.href = name + '.css' + (attempt ? '?retry=' + Date.now() : '');
+        link.rel = 'stylesheet';
+        link.href = new URL(name + '.css' + (attempt ? '?retry=' + Date.now() : ''), import.meta.url);
         link.onload = () => done(true); link.onerror = () => { link.remove(); done(false); };
         document.head.append(link);
       });
@@ -33,6 +34,7 @@ function setMode(next, animate) {
   mode = next;
   document.body.dataset.mode = next;
   for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed', b.dataset.mode === next);
+  for (const b of document.querySelectorAll('.camera-controls button')) b.disabled = next === 'flight';
   try { scene.setMode(next, { animate: animate !== false }); } catch (e) { console.warn(e); }
 }
 
@@ -68,7 +70,14 @@ const ctx = {
   get mode() { return mode; },
   setMode,
   go(hash) { location.hash = hash; },
-  flyIn() { setMode('flight'); return Promise.resolve(scene.flyIn()).then(() => setMode('street', false)); },
+  async flyIn() {
+    setMode('flight');
+    try { await scene.flyIn(); }
+    finally {
+      // Selecting another mode cancels the flight. Keep that selection.
+      if (mode === 'flight') setMode('street', false);
+    }
+  },
 };
 
 let revision = 0;
@@ -95,6 +104,7 @@ async function loadScene() {
   try {
     const mod = await load('./scene.js');
     scene = mod.createScene($('scene'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }) || nullScene;
+    document.querySelector('.scene-controls').hidden = typeof scene.navigate !== 'function';
     setMode(mode, false);
     sync();
 
@@ -102,11 +112,18 @@ async function loadScene() {
 }
 
 async function boot() {
-  for (const b of document.querySelectorAll('.modes button')) b.onclick = () => setMode(b.dataset.mode);
+  for (const b of document.querySelectorAll('.modes button')) {
+    b.onclick = () => b.dataset.mode === 'flight' ? ctx.flyIn().catch(console.warn) : setMode(b.dataset.mode);
+  }
+  for (const b of document.querySelectorAll('.camera-controls button')) {
+    b.onclick = () => scene.navigate?.(b.dataset.nav);
+  }
+  $('resetPanels').onclick = () => document.dispatchEvent(new Event('atlas:reset'));
   addEventListener('resize', () => { try { scene.resize(); } catch (e) {} });
   store.on(sync);
   addEventListener('hashchange', route);
-  await styles(['atlas', 'sheet', 'businesses', 'viewfinder', 'mapped-atlas', 'verify-panel', 'responsive']);
+  await styles(['atlas', 'sheet', 'businesses', 'viewfinder', 'mapped-atlas', 'verify-panel', 'responsive', 'dock', 'navigation']);
+  load('./dock.js').then(m => m.installDock()).catch(console.warn);
   load('./verify-panel.js').then(m => m.installVerification(store)).catch(console.warn);
   load('./mapped-atlas.js').then(m => m.installMap(store)).catch(console.warn);
   for (let attempt = 0; attempt < 3 && !store.state; attempt++) {

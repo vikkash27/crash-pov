@@ -65,6 +65,18 @@ class DraftAddressTests(TestCase):
         self.case._second_look_hints = {"a": []}
         self.blocked()
 
+    def test_year_like_cached_hint_needs_same_public_street(self):
+        for number in ("1900", "2025", "2099"):
+            label = LABEL.replace("321", number)
+            self.case.addr = [record(address=label)]
+            cached = hint(address=label, matched_number=number)
+            self.case._grounding_hints = {"a": [cached]}
+            self.blocked()
+            cached["matched_street"] = "Example Road"
+            self.blocked()
+            cached["matched_street"] = "Example Street"
+            self.assertEqual(for_frame(self.case, "a")["address"], label)
+
     def test_site_three_branch_absent_from_public_records(self):
         self.case.addr = [record(address=LABEL.replace("321", "411"), distance=1)]
         self.case.biz = [dict(name="Example Office", address=LABEL)]

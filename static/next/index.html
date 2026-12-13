@@ -30,10 +30,33 @@
 <main id="view"></main>
 <footer class="bottom">
   <span class="coord mono" id="coord">No search yet</span>
-  <div class="modes" role="group" aria-label="Scene">
-    <button type="button" data-mode="earth">Earth</button>
-    <button type="button" data-mode="flight">Flight</button>
-    <button type="button" data-mode="street">3D</button>
+  <div class="scene-controls" hidden>
+    <div class="modes" role="group" aria-label="Scene">
+      <button type="button" data-mode="earth">Earth</button>
+      <button type="button" data-mode="flight">Flight</button>
+      <button type="button" data-mode="street">3D</button>
+    </div>
+    <div class="camera-controls" role="group" aria-label="Scene camera">
+      <button type="button" data-nav="out" aria-label="Zoom out" title="Zoom out">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg>
+      </button>
+      <button type="button" data-nav="in" aria-label="Zoom in" title="Zoom in">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg>
+      </button>
+      <button type="button" data-nav="left" aria-label="Rotate left" title="Rotate left">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3.5v5h5M3.5 8A7 7 0 1 1 5 15"/></svg>
+      </button>
+      <button type="button" data-nav="right" aria-label="Rotate right" title="Rotate right">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 3.5v5h-5M16.5 8A7 7 0 1 0 15 15"/></svg>
+      </button>
+      <button type="button" data-nav="reset" aria-label="Recenter scene" title="Recenter scene">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.25"/><circle cx="10" cy="10" r="1"/><path d="M10 1v3m0 12v3M1 10h3m12 0h3"/></svg>
+      </button>
+    </div>
+    <button type="button" id="resetPanels" title="Restore the results list and selection card">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="M3 12h14M8 3v9"/></svg>
+      Reset panels
+    </button>
   </div>
   <span class="status mono" id="status"></span>
 </footer>

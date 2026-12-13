@@ -44,7 +44,7 @@ class FrontageTests(unittest.TestCase):
     def test_ambiguous_or_unapproved_records_never_reach_ocr(self):
         for records in [[], [row(), row(street='Different St')], [row(source='Google Places')],
                         [row(source=None)], [row(complete=False)], [row('439A')],
-                        [row('439-441')], [row('2025')], [row('9')], [None, {}, row(source=[])]]:
+                        [row('439-441')], [row('9')], [None, {}, row(source=[])]]:
             self.assertEqual(frontage.match(self.image, records), [])
         self.run.assert_not_called()
 
@@ -63,6 +63,41 @@ class FrontageTests(unittest.TestCase):
         self.assertEqual(frontage.match(self.image, [row('42')]), [])
         self.run.return_value.stdout += word('EXAMPLE') + word('ST.')
         self.assertEqual(frontage.match(self.image, [row('42')])[0]['matched_number'], '42')
+
+    def test_year_like_number_requires_full_high_confidence_street(self):
+        for number in ('1900', '1999', '2025', '2099'):
+            for street, suffix in [('North Example Street', 'ST.'),
+                                   ('North Example St', 'Street'),
+                                   ('North Example Ave.', 'AVENUE')]:
+                with self.subTest(number=number, street=street):
+                    public = row(number, street)
+                    self.run.return_value.stdout = word(number)
+                    self.assertEqual(frontage.match(self.image, [public]), [])
+                    self.run.return_value.stdout += (
+                        word('North', x=180) + word('EXAMPLE', x=240) + word(suffix, x=300))
+                    self.assertEqual(frontage.match(self.image, [public]), [
+                        dict(address=public['address'], matched_number=number,
+                             matched_street=street, box=[120, 85, 165, 110])])
+
+    def test_years_do_not_match_weak_ambiguous_or_partial_street_lines(self):
+        public = row('2025', 'Example Street')
+        for following in [word('Example'), word('ST'), word('Example') + word('RD'),
+                          word('Example') + word('Street', line=2),
+                          word('Example', confidence=87) + word('ST'),
+                          word('Example') + word('Street', confidence='nan'),
+                          word('Example') + word('Street', x=998),
+                          word('Example') + word('Street') + word('Festival')]:
+            self.run.return_value.stdout = word('2025') + following
+            self.assertEqual(frontage.match(self.image, [public]), [])
+        self.run.return_value.stdout = word('2025') + word('Example') + word('Street')
+        self.assertEqual(frontage.match(self.image, [public, row('2025', 'Other Street')]), [])
+
+    def test_only_street_suffix_is_expanded_and_year_range_is_inclusive(self):
+        self.run.return_value.stdout = word('2025') + word('Street') + word('John') + word('RD')
+        self.assertEqual(frontage.match(self.image, [row('2025', 'St John Road')]), [])
+        for number in ('1899', '2100'):
+            self.run.return_value.stdout = word(number)
+            self.assertEqual(frontage.match(self.image, [row(number)])[0]['matched_number'], number)
 
     def test_public_domains_only_and_at_most_five_hints(self):
         sources = ['US DOT National Address Database', 'DataSF Enterprise Addressing System',

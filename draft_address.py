@@ -73,6 +73,10 @@ def for_frame(case, fid):
             return _blocked("The address source is outside the trusted public records.")
         if number not in frontage._candidates(matches):
             return _blocked("This number does not qualify for a frontage match.")
+        if 1900 <= int(number) <= 2099:
+            street = address.partition(",")[0].partition(" ")[2]
+            if hint.get("matched_street") != street:
+                return _blocked("A possible year needs the full matching street on the same line.")
         url = row.get("source_url") or ""
         if url:
             try:

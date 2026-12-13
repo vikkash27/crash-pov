@@ -1,0 +1,102 @@
+/* Atlas owns the canvas. The separate mapped view has its own controls. */
+#scene { pointer-events: none }
+body[data-view="atlas"]:not([data-mode="flight"]):not(:has(.ma-panel)) #scene {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+body[data-view="atlas"]:not([data-mode="flight"]):not(:has(.ma-panel)) #scene[data-dragging] {
+  cursor: grabbing;
+}
+.bottom .scene-controls, .bottom #resetPanels { display: none }
+body[data-view="atlas"]:not(:has(.ma-panel)) .scene-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bottom .status { grid-column: -2 }
+.scene-controls .camera-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.scene-controls svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.camera-controls button, #resetPanels {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 30px;
+  padding: 0;
+  color: var(--muted);
+  border-radius: var(--r-s);
+}
+.camera-controls button[data-nav="left"] { margin-left: 6px; position: relative }
+.camera-controls button[data-nav="left"]::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px -5px;
+  border-left: 1px solid var(--line-2);
+}
+.bottom #resetPanels {
+  height: 34px;
+  width: auto;
+  gap: 7px;
+  padding-inline: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.scene-controls button { transition: background-color .15s, color .15s }
+.scene-controls button:disabled { opacity: .4; cursor: default }
+.bottom .scene-controls button:enabled:is(:hover, :focus-visible) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.bottom .scene-controls button:enabled:active { color: var(--accent) }
+
+@media (min-width:961px) {
+  body:has(.atlas .a-dock) #resetPanels { display: inline-flex }
+}
+@media (max-width:1000px) {
+  .bottom { padding-inline: 12px; gap: 6px }
+  .bottom .coord, .bottom .status { font-size: 10px; letter-spacing: 0 }
+  .bottom .modes button { padding-inline: 10px }
+}
+@media (max-width:820px) {
+  .bottom { grid-template-columns: 1fr auto; gap: 2px 6px }
+  .bottom .scene-controls { grid-area: 1 / 2 / 3 / 3 }
+  .bottom .coord { align-self: end }
+  .bottom .status { grid-area: 2 / 1; align-self: start; text-align: left }
+  .bottom .camera-controls button, .bottom .modes button { height: 34px }
+}
+@media (max-width:570px) {
+  body[data-view="atlas"]:has(.scene-controls:not([hidden])):not(:has(.ma-panel)) {
+    --bottom: calc(72px + var(--safe-bottom));
+  }
+  .bottom { grid-template-columns: 1fr auto; padding-inline: 8px }
+  .bottom .scene-controls { grid-area: 1 / 1 / 2 / 3; justify-self: center; margin-top: 4px }
+  .bottom .coord, .bottom .status {
+    grid-row: 2;
+    align-self: center;
+    padding-bottom: 4px;
+    font-size: clamp(9px, 2.4vw, 10px);
+  }
+  .bottom .status { grid-column: 2 }
+}
+@media (max-width:370px) {
+  .bottom .modes button { padding-inline: 7px; font-size: 12px }
+  .bottom .camera-controls button { width: 26px }
+}
