@@ -38,3 +38,13 @@ Open the [local public traffic directory](http://127.0.0.1:8765/public-sources) 
 For UI integration, `GET /api/public-sources?run_id=…` returns a `sources` array, and `POST /api/verify-property` accepts `run_id` and a matching `address` from this case's public address suggestions. Repeated successful lookups are reused in memory for this case only. The service listens only on loopback.
 
 Run `python evaluate.py --set holdout` to reproduce the independent detector measurements in [the brief](TEAM_BRIEF.md).
+
+### Optional sponsor tools
+
+All four start in dry-run mode. They are separate commands so an interactive search never spends sponsor credits. No keys are needed to preview them. The paid paths have mock coverage only.
+
+- Use [Tavily or Linkup](WEB_SOURCES.md) to look for public branch contact evidence from an independently sourced business name and address. Provide the chosen API key only on your machine.
+- Use `python branch_check.py --help` for the alternative Parallel verification path. It expects a public business record URL, a name, a street and a city. An explicit live request uses the server environment variable `PARALLEL_API_KEY` and checks the record first. Both website tools require human verification.
+- Use [Daytona](DAYTONA.md) to rehearse an isolated public-fixture evaluation. The default command `python daytona_check.py` previews the pinned files and limits. It cannot run the private demo case.
+
+No credentials, raw case data or Google Places responses belong in the issue tracker or sponsor tools.
