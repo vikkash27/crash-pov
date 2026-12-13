@@ -38,7 +38,7 @@ class PublicBusinessTest(TestCase):
                          address="14-10 Example Street #2B, Exampleton, PA 19101",
                          phone="+1 (215) 555-0100", website="https://example.org/store", email="",
                          source="© OpenStreetMap contributors", source_url="https://www.openstreetmap.org/node/101",
-                         distance=0.0, complete=True))
+                         distance=0.0, lat=40., lng=-75., complete=True))
         self.get.assert_called_once()
         call = self.get.call_args
         self.assertIn("OSM_NA_Shops", call.args[0])

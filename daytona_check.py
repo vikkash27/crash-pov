@@ -3,10 +3,12 @@
 import argparse
 import json
 import math
+import os
+from pathlib import Path
 import sys
 from time import monotonic
 
-REVISION = "17aedee41df26efcf715533128003f316a6a7b9b"
+REVISION = "cc67f167ab47fad1823c127f8b80f6b57f9c45c3"
 BASE_URL = f"https://raw.githubusercontent.com/vikkash27/crash-pov/{REVISION}/"
 FILES = (
     "detector.py",
@@ -22,7 +24,7 @@ FILES = (
     "holdout/view-04.jpg",
 )
 # SHA-256 of the concatenated binary SHA-256 digests, in FILES order at REVISION.
-DIGEST = "7bf87897d03df8fe7895c1628e52d4c664085e97267bb8e874f71f79c8a6ec05"
+DIGEST = "0b5eb9f62787c45f1795f9d306a345fbfd8f9ce74d7d501436bb5b1da08f27c3"
 LIFETIME = 240
 EXECUTION = 180
 SHAPE = {"cpu": 1, "cpu_max": 1, "memory": 3, "memory_max": 3, "disk": 10, "disk_max": 10}
@@ -44,7 +46,7 @@ if digest.hexdigest() != expected:
     sys.exit("Public file digest mismatch")
 subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "deps",
                 "--only-binary=:all:", "--retries", "1", "--timeout", "15",
-                "-r", "requirements.txt"], check=True, timeout=75)
+                "-r", "requirements.txt", "onnxruntime==1.26.0"], check=True, timeout=75)
 sys.path[:0] = [os.getcwd(), os.path.abspath("deps")]
 import detector_setup
 detector_setup.install()
@@ -74,12 +76,29 @@ def _metrics(response):
     return {**counts, "inference_seconds": elapsed}
 
 
+def _client_args():
+    """Read only the requested credential. Never place credentials in the guest."""
+    key = os.environ.get("DAYTONA_API_KEY", "").strip()
+    if not key:
+        try:
+            for line in Path(__file__).with_name(".env.local").read_text().splitlines():
+                field, _, value = line.partition("=")
+                if field.strip() == "DAYTONA_API_KEY":
+                    key = value.strip().strip("\"'")
+                    break
+        except FileNotFoundError:
+            pass
+    if not key:
+        raise ValueError("Set DAYTONA_API_KEY privately")
+    return {"api_key": key}
+
+
 def _live():
-    from daytona import Daytona
+    from daytona import Daytona, DaytonaConfig
     from daytona.v2 import Resources
 
     started = monotonic()
-    with Daytona() as client:
+    with Daytona(DaytonaConfig(**_client_args())) as client:
         sandbox = client.v2.create(
             persistent=False,
             resources=Resources(**SHAPE),

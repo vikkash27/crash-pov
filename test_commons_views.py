@@ -91,6 +91,35 @@ class CommonsTest(unittest.TestCase):
             row["imageinfo"][0].update(override)
             self.assertIsNone(commons._candidate(row, 40, -70))
 
+    def test_skip_events_and_small_details_before_download(self):
+        rows = [
+            page(self.data, "Artist at the North Street Entry"),
+            page(self.data, "Local forum building-community-networks"),
+            page(self.data, "Seminar at Downtown Hotel"),
+            page(self.data, "Performing at Riverside Theatre"),
+            page(self.data, "Club awards", Categories="Hotels|Group_photos"),
+            page(self.data, "Old shop", Categories="Doorstep mosaics in Europe"),
+            page(self.data, "Sidewalk art near a bank"),
+            page(self.data, "Close-up of a doorknob", Categories="Hotel entrances"),
+            page(self.data, "Cafe", ImageDescription="Detail of the menu at a restaurant"),
+        ]
+        self.assertEqual(self.run_query(*rows), [])
+        self.assertEqual(self.get.call_count, 1)
+
+    def test_keep_exterior_views_and_contextual_detail(self):
+        for title, categories in (
+            ("Main entry", "Town centre"),
+            ("Close-up of front door and storefront", "Shops"),
+            ("Street entrance to meeting rooms", "Hotels"),
+            ("Old Meeting House", "Historic buildings"),
+            ("Theatre facade", "Music venues"),
+            ("Old school building", "Town centre"),
+            ("Market Square", "Historic office buildings"),
+        ):
+            with self.subTest(title=title):
+                row = page(self.data, title, Categories=categories)
+                self.assertIsNotNone(commons._candidate(row, 40, -70))
+
     def test_reject_blank_corrupt_or_changed_bytes(self):
         for data in (jpeg(blank=True), b"invalid"):
             self.assertEqual(self.run_query(page(data), payload=data), [])

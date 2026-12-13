@@ -97,6 +97,17 @@ def _offline_engine(**settings):
 
 
 class BatchTests(unittest.TestCase):
+    def test_partial_contacts_are_flagged_with_primary_rows_retained(self):
+        from businesses import BusinessResults
+        data = FakeCase(1, True).snapshot()
+        rows = BusinessResults(data["businesses"])
+        rows.partial = True
+        data["businesses"] = rows
+        report = batch._metrics(data, True)
+        self.assertIn("businesses_partial", report["flags"])
+        self.assertEqual(report["counts"]["complete_contacts"], 1)
+        self.assertNotIn("businesses_partial", batch._metrics(data, False)["flags"])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

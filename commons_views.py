@@ -22,10 +22,22 @@ _MAX_BYTES = 16 * 1024**2
 _FIELDS = ("GPSLatitude", "GPSLongitude", "DateTimeOriginal", "Artist", "Attribution",
            "Restrictions", "LicenseShortName", "LicenseUrl", "ImageDescription", "Categories")
 _ENTRANCE = re.compile(r"\b(?:store ?fronts?|shop ?fronts?|fa[cç]ades?|exteriors?|entrances?|"
-                       r"entries|entry|doorways?|front doors?|building fronts?|marquees?)\b", re.I)
-_BUILDING = re.compile(r"\b(?:buildings?|apartments?|houses?|hotels?|motels?|theat(?:er|re)s?|"
-                       r"church(?:es)?|temples?|synagogues?|mosques?|stores?|shops?|schools?|"
+                       r"(?:main|front|side|rear) entr(?:y|ies)|entryways?|doorways?|front doors?|"
+                       r"building fronts?|marquees?)\b", re.I)
+# A venue name ending in "Entry" and a verb in a hyphenated event title
+# are weak signals. Require a separate buildings/entrance cue in those cases.
+_BUILDING = re.compile(r"\b(?:(?<!\w-)(?:buildings?|schools?)(?!-\w)|apartments?|houses?|"
+                       r"hotels?|motels?|theat(?:er|re)s?|church(?:es)?|temples?|synagogues?|"
+                       r"mosques?|stores?|shops?|"
                        r"banks?|restaurants?|gas stations?|streetscapes?|street views?)\b", re.I)
+_DETAIL = re.compile(r"\b(?:(?:doorsteps?|threshold|floor|pavement|sidewalk) (?:mosaics?|art|tiles?|"
+                     r"patterns?|lettering)|(?:mosaics?|tiles?) (?:on (?:the )?)?(?:floor|doorstep)s?|"
+                     r"(?:close[ -]?up|detail) of (?:the |a |an )?(?:menus?|posters?|door ?knobs?|"
+                     r"door ?handles?|nameplates?|flooring|tiles?|mosaics?|logos?))\b", re.I)
+_EVENT = re.compile(r"\b(?:meetings?(?! (?:houses?|halls?)\b)|seminars?|webinars?|"
+                    r"panel discussions?|press conferences?|"
+                    r"award ceremonies|reunions?|group (?:photos?|pictures?)|attendees|"
+                    r"live (?:at|on)|performing (?:at|in)|onstage|backstage)\b", re.I)
 _EXCLUDE = re.compile(r"\b(?:aerial|drone|skyline[s]?|satellite|interiors?|indoor[s]?|inside|"
                       r"lobby|ceiling[s]?|auditorium|nave|subway|trains?|buses|portraits?|"
                       r"concert[s]?|parade[s]?|protest[s]?|performances?|on stage|statues?|"
@@ -96,9 +108,11 @@ def _candidate(page, lat, lng):
             return
         title = _plain(page["title"].removeprefix("File:"))
         description = meta.get("ImageDescription", "").split("Camera location")[0].strip()
-        subject = f"{title} {description} {meta.get('Categories', '')}"
+        subject = f"{title} {description} {meta.get('Categories', '')}".replace("_", " ")
         entrance = bool(_ENTRANCE.search(subject))
-        if _EXCLUDE.search(subject) or not (entrance or _BUILDING.search(subject)):
+        if (_EXCLUDE.search(subject) or _DETAIL.search(subject)
+                or (_EVENT.search(subject) and not entrance)
+                or not (entrance or _BUILDING.search(subject))):
             return
         score = 40 * entrance - distance / 5 - (today - taken).days / 180
         if _BUILDING.search(f"{title} {description}"):

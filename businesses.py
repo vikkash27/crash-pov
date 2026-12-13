@@ -8,7 +8,6 @@ https://developers.google.com/maps/documentation/places/web-service/place-types
 https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places/searchNearby
 """
 from concurrent.futures import ThreadPoolExecutor
-from http.client import HTTPException
 import logging
 import re
 from urllib.parse import urlsplit
@@ -131,9 +130,18 @@ def _candidate(place):
                 complete=bool(postal and phone and website))
 
 
+class BusinessResults(list):
+    """List-compatible rows with a per-lookup flag for failed optional requests."""
+
+    def __init__(self, rows=(), *, partial=False):
+        super().__init__(rows)
+        self.partial = partial
+
+
 def lookup(lat, lng):
     """Return fresh rows. The primary failure propagates, unlike optional passes."""
     found = list(places.nearby(lat, lng))
+    partial = False
     if len(found) >= 20:
         with ThreadPoolExecutor(max_workers=2) as pool:
             jobs = [pool.submit(places.nearby, lat, lng, group)
@@ -141,7 +149,9 @@ def lookup(lat, lng):
             for job in jobs:
                 try:
                     found.extend(job.result())
-                except (HTTPException, OSError, ValueError, RuntimeError):
+                except Exception:
+                    # An optional request cannot invalidate the other pages.
+                    partial = True
                     logging.getLogger(__name__).warning(
                         "Supplementary Places request failed. Business coverage is partial.")
 
@@ -155,4 +165,4 @@ def lookup(lat, lng):
         key = place.get("id") or row["source_url"] or (row["name"], row["address"])
         if key not in rows or (row["complete"] and not rows[key]["complete"]):
             rows[key] = row
-    return list(rows.values())
+    return BusinessResults(rows.values(), partial=partial)

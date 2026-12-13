@@ -106,7 +106,8 @@ def _candidate(feature, origin, category):
     website = _website(_clean(tags.get("website")))
     return dict(name=name, address=address, phone=phone, website=website, email="",
                 source=ATTRIBUTION, source_url="https://www.openstreetmap.org/node/" + osm_id,
-                complete=bool(postal and phone and website), distance=round(distance, 1))
+                complete=bool(postal and phone and website), distance=round(distance, 1),
+                lat=float(loc["y"]), lng=float(loc["x"]))
 
 
 def _query(origin, layer):

@@ -1,4 +1,5 @@
 """Synthetic fixtures only. Run with python3 -m unittest test_businesses."""
+import json
 import unittest
 from unittest.mock import patch
 
@@ -33,7 +34,9 @@ class BusinessesTest(unittest.TestCase):
         return businesses.lookup(40.76, -73.93)
 
     def test_single_pass_and_no_cache(self):
-        self.assertEqual(self.search(), [])
+        empty = self.search()
+        self.assertEqual(empty, [])
+        self.assertIs(empty.partial, False)
         self.nearby.assert_called_once_with(40.76, -73.93)
         self.assertEqual(len(self.search(listing())), 1)
         self.assertEqual(self.nearby.call_count, 2)
@@ -49,6 +52,7 @@ class BusinessesTest(unittest.TestCase):
             return [listing("c", "Other Tenant", types=["gas_station"])]
         self.nearby.side_effect = pages
         result = self.search()
+        self.assertIs(result.partial, False)
         self.assertEqual(self.nearby.call_count, 3)
         self.assertEqual([row["name"] for row in result],
                          ["Example Cafe", "Example Cafe", "Other Tenant"])
@@ -115,10 +119,39 @@ class BusinessesTest(unittest.TestCase):
     def test_supplement_failure_retains_primary_rows_and_logs_no_input_data(self):
         self.nearby.side_effect = [[listing()] * 20, TimeoutError("private error"), []]
         with self.assertLogs(businesses.__name__, level="WARNING") as warnings:
-            row, = self.search()
+            result = self.search()
+        self.assertIs(result.partial, True)
+        row, = result
         self.assertIs(row["complete"], True)
         self.assertNotIn("private error", str(warnings.output))
         self.assertEqual(self.nearby.call_count, 3)
+
+    def test_each_supplement_can_fail_independently_without_changing_list_payload(self):
+        for failed in ("restaurant", "store"):
+            def pages(lat, lng, categories=()):
+                if not categories:
+                    return [listing()] * 20
+                if failed in categories:
+                    raise RuntimeError("optional failure")
+                return [listing("b", "Other Branch")]
+
+            with self.subTest(failed=failed), self.assertLogs(businesses.__name__, level="WARNING"):
+                self.nearby.side_effect = pages
+                result = self.search()
+                self.assertIsInstance(result, list)
+                self.assertIs(result.partial, True)
+                self.assertEqual([row["name"] for row in result], ["Example Cafe", "Other Branch"])
+                self.assertEqual(json.loads(json.dumps(result)), list(result))
+                self.assertNotIn("partial", result[0])
+
+    def test_both_optional_failures_do_not_leak_to_next_lookup(self):
+        self.nearby.side_effect = [[listing()] * 20, TimeoutError(), OSError(), [listing()]]
+        with self.assertLogs(businesses.__name__, level="WARNING"):
+            first = self.search()
+        second = self.search()
+        self.assertEqual(first, second)
+        self.assertIs(first.partial, True)
+        self.assertIs(second.partial, False)
 
 
 if __name__ == "__main__":

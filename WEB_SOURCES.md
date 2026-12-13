@@ -39,4 +39,6 @@ There are no retries, automatic provider switches or generated answers. The adap
 
 The Python entry point is `web_sources.search(name, address, provider='tavily', independent=True)`. Passing `independent=True` authorises a live request. Omitting it raises a validation error. The result is a list of dictionaries with `url`, `title`, `excerpt`, `phone`, `address_match=True` and `review_required=True`. The phone is an empty string when withheld. The caller must treat the returned text as untrusted and escape it before display.
 
-Run `python3 -m unittest -v test_web_sources` for offline tests with mocked credentials and provider responses. Live API access, billing and real-world branch accuracy have not been tested.
+Run `python3 -m unittest -v test_web_sources` for offline tests with mocked credentials and provider responses. We tested both providers on [Apple Fifth Avenue](https://www.apple.com/retail/fifthavenue/). Linkup returned a matching address and phone, which we checked against the official page. Tavily returned the right page, but its extraction omitted the address so the adapter withheld it. One test does not predict broader coverage.
+
+Run `python3 storefronts.py --provider linkup` to start from an [independent public storefront](OPEN_BUSINESS.md). Enter a point, select one record, check its linked source and confirm before a paid search. Omit the provider flag for an unpaid listing review.

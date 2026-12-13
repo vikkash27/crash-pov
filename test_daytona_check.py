@@ -15,6 +15,7 @@ else:
 
 class DaytonaCheckTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict("os.environ", {"DAYTONA_API_KEY": "synthetic-only"}))
         self.sdk = MagicMock()
         modules = patch.dict(sys.modules, {"daytona": self.sdk, "daytona.v2": self.sdk.v2})
         modules.start()
@@ -58,6 +59,8 @@ class DaytonaCheckTests(unittest.TestCase):
 
     def test_one_sandbox_fixed_public_input_and_verified_cleanup(self):
         report = self.invoke("--live")
+        self.sdk.DaytonaConfig.assert_called_once_with(api_key="synthetic-only")
+        self.sdk.Daytona.assert_called_once_with(self.sdk.DaytonaConfig.return_value)
         self.api.create.assert_called_once()
         setup = self.api.create.call_args.kwargs
         self.assertFalse(setup["persistent"])
