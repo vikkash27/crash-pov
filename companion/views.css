@@ -114,3 +114,8 @@ figcaption strong{font-size:17px;letter-spacing:-.025em;font-weight:550}
 }
 .title>.actions{flex-wrap:wrap;max-width:100%}
 @media(max-width:520px){header nav{height:auto;min-height:42px;flex-wrap:wrap;gap:0 10px}header nav a{height:36px}}
+#locationMap{width:100%;min-width:0;margin-block:14px}
+#locationMap iframe{width:100%;height:clamp(330px,48vh,540px);display:block;border:none}
+#locationMap>a{display:block;font-size:12px;margin:7px 0;color:var(--forest)}
+#localPlot summary{cursor:pointer;font-size:14px;font-weight:550}
+#plotPanel{min-width:0}

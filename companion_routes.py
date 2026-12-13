@@ -26,6 +26,8 @@ ASSETS = {
     "/zones.css": "companion/zones.css",
     **{"/" + name + ext: "companion/" + name + ext
        for name in ("earth", "pano") for ext in (".js", ".css")},
+    "/map-loader.js": "companion/map-loader.js",
+    "/location-map.js": "companion/location-map.js",
     "/refine.js": "companion/refine.js",
     "/checks.js": "companion/checks.js",
     "/review-tools.js": "companion/review-tools.js",

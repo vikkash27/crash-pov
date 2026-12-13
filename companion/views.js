@@ -24,6 +24,7 @@
   const params=new URLSearchParams(location.search);
   let run=params.get('run') || '', selected=params.get('frame') || '', pinned='', frames=[];
   let mapped=[], sample=false, paused=false, revision='', generation=0, timer;
+  let point=null;
   const current=()=>frames.find(f=>f.id===selected);
   const photoNum=f=>number(frames.indexOf(f));
 
@@ -159,7 +160,20 @@
       strip.scrollLeft=old.shift()||0;
     }
   }
+  function renderMap() {
+    if (!point || paused || typeof window.renderLocationMap!=='function') return;
+    const origin=point;
+    try {
+      window.renderLocationMap(origin,mapped,current()?.id || '',id=>{
+        if (!paused && origin===point && id!==selected && mapped.some(f=>f.id===id)) select(id);
+      });
+    } catch {
+      $('localPlot').open=true;
+    }
+  }
+  window.addEventListener('locationmapready',renderMap);
   function paint() {
+    renderMap();
     if (!frames.length) return;
     $('workspace').classList.toggle('compare',!!pinned);
     $('compare').setAttribute('aria-pressed',String(!!pinned));
@@ -204,6 +218,8 @@
   };
 
   function empty(title,body) {
+    point=null;
+    $('locationMap').hidden=true;
     $('workspace').hidden=true;
     $('empty').hidden=false;
     $('compare').hidden=true;
@@ -226,20 +242,37 @@
       .map(f=>({...f,pos:position(f,data)}));
     $('state').textContent=(live?'Live search':'Sample set')+' · '+next.length+
       (next.length===1?' photo':' photos')+(data.running?' · Updating':'');
-    if(!next.length){
+    const center=live && coords(data)?{lat:data.lat,lng:data.lng}:null;
+    if(!next.length && !center){
       empty(data.running?'Waiting for photos…':'No photos in this search',
         data.running?'New photos will appear here as they arrive.':'Explore Coverage for manual options or add a licensed public photo in Review.');
       return;
     }
-    const signature=JSON.stringify([sample,next.map(f=>[f.id,f.pos,f.heading,f.date])]);
+    const signature=JSON.stringify([sample,center,!next.length && data.running,next.map(f=>[f.id,f.pos,f.heading,f.date])]);
     if(signature===revision) return;
     revision=signature;
+    point=center;
     frames=next;mapped=frames.filter(f=>f.pos);
-    if(!current()) selected=(mapped[0]||frames[0]).id;
+    if(!current() && frames.length) selected=(mapped[0]||frames[0]).id;
     if(!frames.some(f=>f.id===pinned)||selected===pinned) pinned='';
     $('empty').hidden=true;$('workspace').hidden=false;
     $('compare').hidden=frames.length<2;
-    $('workspace').classList.toggle('noplot',!mapped.length);
+    $('workspace').classList.toggle('noplot',!point || !frames.length);
+    $('locationMap').hidden=!point;
+    $('localPlot').hidden=!mapped.length;
+    $('viewer').hidden=$('gallery').hidden=!frames.length;
+    if(!frames.length) {
+      $('plotHeading').textContent='Search location';
+      $('count').textContent=data.running?'Waiting for photos…':'No photos found';
+      $('note').hidden=true;
+      $('plotHelp').textContent=data.running?'Photos will appear as they arrive. ':'Add a licensed photo in Review or ';
+      const a=node('a',data.running?'Explore Coverage →':'explore Coverage →');
+      a.href='/zones';$('plotHelp').append(a);
+      $('photos').replaceChildren();
+      $('gallery').replaceChildren();
+      renderMap();
+      return;
+    }
     $('plot').hidden=$('legend').hidden=$('note').hidden=!mapped.length;
     $('plotHeading').textContent=sample?'Sample collection':mapped.length?'Photo positions':'No mapped viewpoints';
     $('count').textContent=mapped.length?mapped.length+' / '+frames.length+' plotted':'';

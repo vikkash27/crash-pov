@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <title>Viewpoints · Sightline</title>
 <link rel="stylesheet" href="/views.css">
+<link rel="stylesheet" href="/earth.css">
+<script defer src="/earth.js"></script>
+<script defer src="/map-loader.js"></script>
+<script defer src="/location-map.js"></script>
 <script defer src="/views.js"></script>
 </head>
 <body>
@@ -46,8 +50,12 @@
     <div class="stage">
       <section id="plotPanel" aria-labelledby="plotHeading">
         <div class="row"><h2 id="plotHeading">Photo positions</h2><span id="count"></span></div>
-        <div id="plot"></div>
-        <div id="legend"><span><i></i>Crash point</span><span><i></i>Photo</span><span><i></i>Selected</span></div>
+        <div id="locationMap" aria-label="Search location and photo positions" hidden></div>
+        <details id="localPlot">
+          <summary>100 m distance plot</summary>
+          <div id="plot"></div>
+          <div id="legend"><span><i></i>Crash point</span><span><i></i>Photo</span><span><i></i>Selected</span></div>
+        </details>
         <p id="plotHelp"></p>
       </section>
       <section id="viewer" aria-label="Photo viewer">

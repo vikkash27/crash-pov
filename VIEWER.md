@@ -1,6 +1,6 @@
 # Sightline viewer · Terms of use and privacy policy
 
-13 December 2026 · Local prototype · Applies to the optional `/immersive` viewer
+13 December 2026 · Local prototype · Applies to `/immersive` and the map in `/views`
 
 ## Terms of use
 
@@ -11,6 +11,8 @@ Use the viewer for orientation only. Imagery may be outdated or incomplete. Veri
 You are responsible for having permission to share the location. Do not enter confidential case details or use the viewer to identify or track individuals. Do not scrape, save, crop, redistribute or analyse Google imagery with a model. Keep all Google Maps and third-party credits visible. Sightline keeps these views out of camera detection, evidence reports and video exports.
 
 ## Privacy policy
+
+Opening Viewpoints loads Google Maps around the selected location. When unavailable, the zoomable fallback sends the map extent and marker to [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy). © OpenStreetMap contributors. Use public test locations.
 
 **A local session still makes external requests.** If the location is sensitive, leave Google views off.
 
