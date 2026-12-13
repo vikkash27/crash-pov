@@ -15,6 +15,7 @@ def canonical(address: str) -> str:
 
 
 _CONTACT = re.compile(r"[^\s<>@]+@[^\s<>@]+|(?<!\d)(?:\+?1[ .-]?)?\(?[2-9]\d\d\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)")
+_EMAIL = re.compile(r"[^\s<>@/?#&=]+@[^\s<>@/?#&=]+\.[A-Za-z]{2,}")
 _RESTRICTED = re.compile(r"google(?:maps|usercontent|apis)?\b|goo\.gl\b|gstatic\.com", re.I)
 
 
@@ -28,7 +29,9 @@ def _link(url, label=None):
         parts = urlsplit(url)
         if (parts.scheme in ("http", "https") and parts.hostname and not parts.username
                 and not re.search(r'[\s\x00-\x1f"<>\\]', url)
-                and not _CONTACT.search(unquote(url)) and not _RESTRICTED.search(unquote(url))):
+                and not _EMAIL.search(unquote(url)) and not _RESTRICTED.search(unquote(url))
+                # Photo IDs in a path look like phone numbers. Screen only the query and fragment for those.
+                and not _CONTACT.search(unquote(parts.query + " " + parts.fragment))):
             return f'<a href="{escape(url)}" rel="noreferrer">{escape(url) if label is None else _text(label)}</a>'
     except ValueError:
         pass
