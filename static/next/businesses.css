@@ -1,0 +1,60 @@
+/* #businesses: List 1 table. Everything is namespaced under .biz and uses tokens.css only. */
+.biz{height:100%;overflow:auto;background:rgba(5,5,5,.86);color:var(--text)}
+.biz [hidden]{display:none!important}
+.biz .biz-in{max-width:1280px;margin:0 auto;padding:24px;min-height:100%;display:flex;flex-direction:column}
+.biz a{text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.biz a:hover{text-decoration-color:var(--text)}
+
+.biz .biz-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin:8px 0 28px}
+.biz h1{margin:0;font-size:34px;line-height:1.1;font-weight:600;letter-spacing:-.025em}
+.biz .biz-count{margin:8px 0 0;color:var(--muted);min-height:20px}
+.biz .biz-actions{display:flex;align-items:center;gap:12px}
+.biz .biz-filter{display:flex;align-items:center;gap:10px}
+.biz .biz-filter .eyebrow{color:var(--faint)}
+.biz .biz-filter input{width:240px;height:36px;padding:0 12px;border-radius:var(--r-s);border:1px solid var(--line-2);background:var(--panel);
+  color:var(--text);font:inherit;-webkit-appearance:none;appearance:none}
+.biz .biz-filter input::placeholder{color:var(--faint)}
+.biz .biz-filter input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.biz .biz-note{margin:0 0 20px;padding:10px 14px;border:1px solid var(--line-2);border-left:2px solid var(--accent);border-radius:var(--r-s);
+  background:var(--panel);color:var(--text)}
+
+.biz .biz-wrap{flex:1}
+.biz .biz-table{width:100%;border-collapse:collapse;text-align:left}
+.biz .biz-table thead th{font:500 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+  padding:0 16px 12px 0;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.biz .biz-table tbody th,.biz .biz-table td{padding:16px 16px 16px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400;line-height:1.45}
+.biz .biz-table tr > :last-child{padding-right:0}
+.biz .biz-table tbody th{width:24%}
+.biz .biz-name{font-weight:600;font-size:15px;letter-spacing:-.01em}
+.biz .biz-flag{display:block;margin-top:4px;color:var(--accent);font-size:12.5px}
+.biz .biz-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.biz .biz-table .biz-dist,.biz .biz-table thead .biz-num{text-align:right;padding-right:24px}
+.biz .biz-src{color:var(--muted);font-size:13px}
+.biz .biz-email{overflow-wrap:anywhere}
+.biz .biz-miss{color:var(--bad)}
+.biz .biz-faint{color:var(--faint)}
+.biz .biz-table td a{overflow-wrap:anywhere}
+
+.biz .biz-empty{display:grid;place-content:center;justify-items:center;gap:10px;min-height:46vh;text-align:center;color:var(--muted)}
+.biz .biz-empty p{margin:0;max-width:440px;font-size:16px;line-height:1.5;color:var(--text)}
+
+.biz .biz-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:14px;border-top:1px solid var(--line);
+  color:var(--muted);font-size:13px}
+
+@media (max-width:700px){
+  .biz .biz-in{padding:16px}
+  .biz h1{font-size:26px}
+  .biz .biz-head{align-items:flex-start;flex-direction:column;gap:16px;margin-bottom:20px}
+  .biz .biz-actions{width:100%;flex-wrap:wrap}
+  .biz .biz-filter{flex:1}
+  .biz .biz-filter .eyebrow{display:none}
+  .biz .biz-filter input{width:100%;min-width:0}
+  .biz .biz-table,.biz .biz-table tbody,.biz .biz-table tr,.biz .biz-table tbody th,.biz .biz-table td{display:block;width:auto}
+  .biz .biz-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .biz .biz-table tr{padding:14px 0;border-bottom:1px solid var(--line)}
+  .biz .biz-table tbody th,.biz .biz-table td{padding:3px 0;border:0;text-align:left}
+  .biz .biz-table .biz-dist{text-align:left;padding-right:0}
+  .biz .biz-table td::before{content:attr(data-l);display:inline-block;width:112px;font:500 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+  .biz .biz-table tbody th{margin-bottom:6px}
+}

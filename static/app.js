@@ -130,8 +130,45 @@ function apply(data,selection){
   if(!chosen()&&!forceEmpty) detectionId=current()?.detections.find(d=>d.status===queueStatus)?.id;
   render();
 }
+function locationLinks(s){
+  if(s?.mode!=='live'||!Number.isFinite(s.lat)||!Number.isFinite(s.lng)||Math.abs(s.lat)>90||Math.abs(s.lng)>180)return null;
+  const point=[s.lat,s.lng].join(',');
+  const maps=options=>'https://www.google.com/maps/@?'+new URLSearchParams({api:'1',...options});
+  return {
+    point,
+    street:maps({map_action:'pano',viewpoint:point}),
+    satellite:maps({map_action:'map',center:point,zoom:'18',basemap:'satellite'}),
+    earth:'https://earth.google.com/web/'
+  };
+}
+let lastViews;
+function views(){
+  const links=locationLinks(state);
+  const key=links?state.id+'|'+links.point:'';
+  if(key===lastViews)return;
+  lastViews=key;
+  closeViews();
+  $('viewsButton').hidden=!links;
+  if(!links){$('viewsPanel').innerHTML='';return}
+  $('viewsPanel').innerHTML='<div class="eyebrow">Orientation only</div>'+
+    '<p class="note">Maps links share the crash coordinates with Google. For orientation only. Google imagery is never saved, analyzed or added to the report.</p>'+
+    link(links.street,'Street View')+link(links.satellite,'Satellite')+
+    '<div class="divider"><p>For 3D context, copy the coordinates, open Google Earth, paste into Search and press Enter.</p>'+
+    '<code id="point">'+escapeHtml(links.point)+'</code>'+
+    '<button type="button" id="copyPoint" class="plain">Copy coordinates</button>'+link(links.earth,'Google Earth')+'</div>';
+  $('copyPoint').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(links.point);
+      notify('Coordinates copied.');
+    }catch{
+      getSelection().selectAllChildren($('point'));
+      notify('Copy the selected coordinates.');
+    }
+  };
+}
 function render(){
   progress();
+  views();
   renderPhoto();
   renderStrip();
   renderReview();
@@ -172,6 +209,7 @@ function popover(button,id){
 }
 const closeLocations=popover('presets','locations');
 popover('progress','stages');
+const closeViews=popover('viewsButton','viewsPanel');
 for(const button of document.querySelectorAll('[data-coord]')){
   button.onclick=()=>{
     $('coordinates').value=button.dataset.coord;
@@ -223,7 +261,8 @@ function progress(){
     Object.entries(labels).filter(([k])=>stages[k]&&(!isSample()||['imagery','detection'].includes(k))).map(([k,name])=>split(name,tag(stages[k],stages[k]))).join('')+
     '<p>'+state.frames.length+' photos · '+(state.counts?.analysed||0)+' analyzed · '+(state.counts?.automatic||0)+' automatic · '+(state.counts?.manual||0)+' manual</p><p>'+queue('pending').length+' pending · '+confirmed+' confirmed · '+queue('rejected').length+' rejected</p>'+
     '<p>'+escapeHtml(state.detector?.ready?'Detector: '+state.detector.model:'Automatic detection unavailable. Review photos manually.')+'</p>'+
-    (messages||[]).map(m=>'<p>'+escapeHtml(m)+'</p>').join('');
+    (messages||[]).map(m=>'<p>'+escapeHtml(m)+'</p>').join('')+
+    (isLive()?'<p><a class="link" target="_blank" rel="noopener" href="/public-sources">Official traffic camera services'+icon('link')+'</a><br>Kept separate from case evidence.</p>':'');
   $('announcer').textContent=caption+' · '+state.frames.length+' photos · '+state.businesses.length+' businesses';
   $('report').setAttribute('aria-disabled',!isLive());
   if(isLive())$('report').href='/api/report?run_id='+encodeURIComponent(state.id);
@@ -560,6 +599,18 @@ function addressOptions(rows){
     option.label=row.source||'Public record';
     return option;
   }));
+  const top=valid.slice(0,5);
+  const brief=source=>String(source||'Public record').replace('US DOT National Address Database','US DOT NAD');
+  $('candidates').innerHTML=top.map((row,i)=>'<button type="button" class="cand" data-i="'+i+'" aria-pressed="false" title="'+escapeHtml(row.address+' · '+(row.source||'Public record'))+'"><span>'+escapeHtml(row.address)+'</span><small>'+
+    (Number.isFinite(row.distance)?Math.round(row.distance)+' m · ':'')+escapeHtml(brief(row.source))+'</small></button>').join('')+
+    (top.length?'<p>Distances are from the crash site.'+(valid.length>top.length?' '+(valid.length-top.length)+' more records: type in the field to search them.':'')+'</p>':'');
+  $('candidates').onclick=e=>{
+    const button=e.target.closest('.cand');
+    if(!button)return;
+    $('address').value=top[Number(button.dataset.i)].address;
+    $('address').dispatchEvent(new Event('input',{bubbles:true}));
+    $('proof').focus();
+  };
   const osm=valid.some(row=>/OpenStreetMap/i.test(row.source))?'<br>'+link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors · ODbL'):'';
   const update=()=>{
     const value=$('address').value.trim().toLowerCase();
@@ -569,6 +620,8 @@ function addressOptions(rows){
     else if(state.running && ['pending','running'].includes(state.stages.addresses))hint='Searching public address records…';
     $('sources').innerHTML=(row?link(row.source_url,row.source||'Address record')+(
       Number.isFinite(row.distance)?' · '+Math.round(row.distance)+' m from crash':''):hint)+osm;
+    for(const button of $('candidates').querySelectorAll('.cand'))
+      button.setAttribute('aria-pressed',top[Number(button.dataset.i)].address.toLowerCase()===value);
   };
   $('address').oninput=update;
   update();
@@ -629,10 +682,10 @@ function renderReview(){
     const draft=drafts.get(draftKey())||d;
     body+='<form id="decision" class="divider"><h3>Verify the premises</h3>'+
       '<label>Postal address<input id="address" maxlength="220" autocomplete="off" list="addresses" required placeholder="Number, street, city, state ZIP" value="'+escapeHtml(draft.address)+'"></label>'+
-      '<datalist id="addresses"></datalist><p id="sources"></p>'+
+      '<datalist id="addresses"></datalist><p id="sources"></p><div id="candidates" role="group" aria-label="Nearby address records, nearest to this photo first"></div>'+
       '<label>How does the building match?<textarea id="proof" required minlength="5" maxlength="500" rows="2" placeholder="Describe the visible number, sign or other matching feature.">'+escapeHtml(draft.proof)+'</textarea></label>'+
       '<label class="check"><input type="checkbox" id="seen" required>I can see the camera and verify this address.</label>'+
-      '<div class="decisions"><button type="button" id="reject" class="plain">'+icon('x')+'Reject</button><button class="primary" id="confirm" disabled>'+icon('check')+'Confirm</button></div></form>';
+      '<div class="decisions"><button type="button" id="reject" class="plain" title="Reject (R)">'+icon('x')+'Reject</button><button class="primary" id="confirm" disabled>'+icon('check')+'Confirm</button></div></form>';
   }
   $('review').innerHTML=body;
   $('detail').onclick=inspect;
@@ -705,6 +758,20 @@ function businesses(){
   const group=(title,list)=>list.length?'<h3 class="bizGroup">'+title+' · '+list.length+'</h3>'+list.map(businessRow).join(''):'';
   $('rows').innerHTML=group('All contact fields present',complete)+group('Missing or incomplete fields',incomplete);
 }
+document.addEventListener('keydown',e=>{
+  if(!state||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||$('evidence').hidden)return;
+  if(document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select'))return;
+  const key=e.key.toLowerCase();
+  if((key==='n'||key==='j')&&queue(queueStatus).length)step(1);
+  else if((key==='p'||key==='k')&&queue(queueStatus).length)step(-1);
+  else if(key==='i'&&chosen())inspect();
+  else if(key==='f'&&current())fit();
+  else if(key==='m'&&loaded)setMark(!drawing);
+  else if(key==='a'&&$('address'))$('address').focus();
+  else if(key==='r'&&chosen()?.status==='pending'&&$('reject'))decide('rejected');
+  else return;
+  e.preventDefault();
+});
 $('add').onclick=()=>{
   $('uploadForm').reset();
   $('upload').querySelector('.issue').textContent='';

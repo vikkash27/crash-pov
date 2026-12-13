@@ -46,6 +46,8 @@
     </div>
     <div class="status">
       <span id="mode"></span>
+      <button id="viewsButton" aria-expanded="false" aria-controls="viewsPanel" hidden><i data-icon="locate"></i>Map views<i data-icon="down"></i></button>
+      <div id="viewsPanel" class="popover" hidden></div>
       <button id="progress" aria-expanded="false" aria-controls="stages"></button>
       <div id="stages" class="popover" hidden></div>
     </div>
@@ -113,6 +115,7 @@
   <h3>2. Inspect the original</h3><p>Select an outline to inspect the crop. Zoom in and drag to pan. If you spot a missed camera, choose Mark camera and drag a box around it. Reject lights, unclear shapes and poor views.</p>
   <h3>3. Verify the premises</h3><p>Match a building number, sign or other feature to an independent postal record. Photo coordinates locate the photographer. Leave doubtful addresses pending.</p>
   <h3>4. Review both lists</h3><p>Use the Confirmed filter to revisit decisions. Open Report to print accepted evidence. Check Nearby businesses for live contacts. Do not contact anyone.</p>
+  <h3>Keyboard</h3><p><kbd>N</kbd> <kbd>P</kbd> next and previous candidate · <kbd>I</kbd> inspect · <kbd>F</kbd> fit photo · <kbd>M</kbd> mark camera · <kbd>A</kbd> address field · <kbd>R</kbd> reject. Confirming always needs the checkbox.</p>
   <p class="note">A visible camera does not establish that a crash was recorded or that footage remains available.</p>
   <button id="sample" class="dark"><i data-icon="refresh"></i>Load sample images</button>
 </dialog>
