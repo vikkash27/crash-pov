@@ -153,6 +153,27 @@ class LiveCase(unittest.TestCase):
         self.assertEqual(state["counts"]["frames"], 1)
         self.assertIn("KartaView was unavailable for this search.", state["messages"])
 
+    def test_a_provider_that_stalls_once_is_tried_again(self):
+        calls = []
+        def flaky(lat, lng, limit=10):
+            calls.append(1)
+            if len(calls) == 1:
+                raise ConnectionError("stalled")
+            return views(2)(lat, lng, limit)
+        run, state = self.live(imagery=nothing, commons=flaky)
+        self.assertEqual((len(calls), state["counts"]["frames"]), (2, 2))
+        self.assertNotIn("Wikimedia Commons was unavailable for this search.", state["messages"])
+
+    def test_a_provider_that_fails_after_its_first_photo_is_not_repeated(self):
+        calls = []
+        def broken(lat, lng, limit=10):
+            calls.append(1)
+            yield from views(1)(lat, lng, limit)
+            raise ConnectionError("dropped")
+        run, state = self.live(imagery=nothing, commons=broken)
+        self.assertEqual((len(calls), state["counts"]["frames"]), (1, 1))
+        self.assertIn("Wikimedia Commons was unavailable for this search.", state["messages"])
+
     def test_missing_coverage_is_a_failure_not_an_empty_success(self):
         run, state = self.live(imagery=nothing, addresses=unavailable)
         self.assertEqual(state["stages"]["imagery"], "failed")

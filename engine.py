@@ -260,14 +260,24 @@ class Case:
     def _gather(self, provider, generator):
         self.stage("imagery","running")
         try:
-            for item in generator():
-                if self.cancel.is_set():
-                    return
-                self.add(item)
-        except Exception as exc:
-            LOG.warning("%s unavailable (%s)", provider, type(exc).__name__)
-            name = {"imagery":"KartaView","commons_views":"Wikimedia Commons","samples":"Sample imagery"}[provider]
-            self.message(name+" was unavailable for this search.")
+            # A provider that fails before its first photo gets one more try: a stalled
+            # connection is common and otherwise costs the case every photo from that source.
+            for attempt in (0, 1):
+                got = False
+                try:
+                    for item in generator():
+                        got = True
+                        if self.cancel.is_set():
+                            return
+                        self.add(item)
+                    break
+                except Exception as exc:
+                    if not (got or attempt or self.cancel.is_set()):
+                        continue
+                    LOG.warning("%s unavailable (%s)", provider, type(exc).__name__)
+                    name = {"imagery":"KartaView","commons_views":"Wikimedia Commons","samples":"Sample imagery"}[provider]
+                    self.message(name+" was unavailable for this search.")
+                    break
         finally:
             with self.lock:
                 self.providers -= 1
