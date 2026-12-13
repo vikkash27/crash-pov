@@ -1,0 +1,83 @@
+// Shell: routing, scene wiring, counts. Each view is an ES module that exports
+// mount(root, ctx) and may return an unmount function. A view or the scene failing
+// to load never takes the shell down.
+import { store } from './store.js';
+
+const $ = id => document.getElementById(id);
+const views = { atlas: './atlas.js', evidence: './evidence.js', businesses: './businesses.js' };
+const nullScene = { setMode() {}, setTarget() {}, setMarkers() {}, project() { return null; }, onFrame() { return () => {}; }, flyIn() { return Promise.resolve(); }, resize() {}, destroy() {} };
+let scene = nullScene, unmount = null, mode = 'earth';
+
+function setMode(next, animate) {
+  mode = next;
+  document.body.dataset.mode = next;
+  for (const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed', b.dataset.mode === next);
+  try { scene.setMode(next, { animate: animate !== false }); } catch (e) { console.warn(e); }
+}
+
+function markers() {
+  const out = [];
+  if (store.point()) out.push({ id: 'crash', kind: 'crash', distance: 0, bearing: 0 });
+  store.businesses().forEach((b, i) => {
+    const rel = store.relative(b);
+    if (rel) out.push({ id: 'b' + i, kind: 'business', ...rel, selected: store.selected.business === i });
+  });
+  for (const f of store.frames()) {
+    const rel = store.relative(f);
+    if (rel) out.push({ id: 'f' + f.id, kind: f.detections.length ? 'camera' : 'photo', ...rel, selected: store.selected.frame === f.id });
+  }
+  return out;
+}
+
+function sync() {
+  const s = store.state, p = store.point();
+  $('nEvidence').textContent = s ? store.proposals().length : '';
+  $('nBusinesses').textContent = s ? store.businesses().length : '';
+  $('coord').textContent = p ? `${Math.abs(p.lat).toFixed(6)}° ${p.lat >= 0 ? 'N' : 'S'}   ${Math.abs(p.lng).toFixed(6)}° ${p.lng >= 0 ? 'E' : 'W'}` : 'No search yet';
+  $('status').textContent = !s ? '' : s.running ? 'Searching…' : s.mode === 'sample' ? 'Sample images' : `${s.counts.frames} photos · ${s.counts.pending} pending`;
+  $('report').href = s && s.mode !== 'sample' ? '/api/report?run_id=' + encodeURIComponent(s.id) : '/';
+  $('report').toggleAttribute('hidden', !s || s.mode === 'sample');
+  try { if (p) scene.setTarget(p); scene.setMarkers(markers()); } catch (e) { console.warn(e); }
+}
+
+const ctx = {
+  store,
+  get scene() { return scene; },
+  get mode() { return mode; },
+  setMode,
+  go(hash) { location.hash = hash; },
+  flyIn() { setMode('flight'); return Promise.resolve(scene.flyIn()).then(() => setMode('street', false)); },
+};
+
+async function route() {
+  const name = (location.hash.slice(1).split('/')[0]) || 'atlas';
+  const key = views[name] ? name : 'atlas';
+  document.body.dataset.view = key;
+  for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', false), a.dataset.tab === key && a.setAttribute('aria-current', 'page');
+  if (unmount) { try { unmount(); } catch (e) { console.warn(e); } unmount = null; }
+  const root = $('view'); root.textContent = '';
+  try {
+    const mod = await import(views[key]);
+    unmount = mod.mount(root, ctx, location.hash.slice(1).split('/').slice(1)) || null;
+  } catch (e) {
+    console.error(e);
+    root.innerHTML = '<div class="empty"><div><div class="eyebrow">View not built yet</div><p>This part of the new interface is still in progress. The <a href="/" style="text-decoration:underline">classic review</a> has everything.</p></div></div>';
+  }
+}
+
+async function boot() {
+  for (const b of document.querySelectorAll('.modes button')) b.onclick = () => setMode(b.dataset.mode);
+  try {
+    const mod = await import('./scene.js');
+    scene = mod.createScene($('scene'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }) || nullScene;
+  } catch (e) { console.warn('Scene unavailable, continuing without it.', e); }
+  addEventListener('resize', () => { try { scene.resize(); } catch (e) {} });
+  store.on(sync);
+  addEventListener('hashchange', route);
+  try { await store.refresh(); } catch (e) { console.warn(e); }
+  if (store.state && store.state.running) store.poll();
+  setMode(store.point() ? 'street' : 'earth', false);
+  sync();
+  route();
+}
+boot();

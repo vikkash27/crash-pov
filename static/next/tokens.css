@@ -1,0 +1,57 @@
+/* Sightline "next" shell. Black, quiet, one amber signal. Shared by every view. */
+:root{
+  --bg:#050505; --panel:#0c0c0d; --panel-2:#141415; --panel-3:#1b1b1d;
+  --line:#242426; --line-2:#34343a;
+  --text:#f3f3f1; --muted:#8d8d88; --faint:#5c5c59;
+  --accent:#ffb44a; --accent-ink:#17110a; --accent-soft:rgba(255,180,74,.12);
+  --ok:#62d39b; --bad:#ff6f61; --ok-soft:rgba(98,211,155,.12); --bad-soft:rgba(255,111,97,.12);
+  --r-s:6px; --r-m:10px; --r-l:14px;
+  --font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --top:56px; --bottom:48px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.grow{flex:1}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;background:var(--bg)}
+body:not([data-view="atlas"]) #scene{opacity:.22;filter:saturate(.6)}
+.top{position:fixed;inset:0 0 auto 0;height:var(--top);display:flex;align-items:center;gap:18px;padding:0 20px;
+  background:linear-gradient(#050505f2,#050505cc);border-bottom:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.mark{width:18px;height:18px;border:2px solid var(--accent);border-radius:5px;position:relative}
+.mark::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent)}
+.client{color:var(--muted);padding-left:18px;border-left:1px solid var(--line)}
+.tabs{display:flex;gap:4px;margin-left:24px;height:100%}
+.tabs a{display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted);border-bottom:2px solid transparent;transition:color .15s}
+.tabs a:hover{color:var(--text)}
+.tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--text)}
+.tabs b{font:500 11px var(--mono);color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:var(--r-s);
+  border:1px solid var(--line-2);background:var(--panel-2);font-weight:600;font-size:13px;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--panel-3)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted);font-weight:500}
+.btn.ghost:hover{color:var(--text)}
+.btn.primary{background:var(--text);color:#0a0a0a;border-color:var(--text)}
+.btn.accent{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad);border-color:rgba(255,111,97,.45);background:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.panel{background:rgba(12,12,13,.92);border:1px solid var(--line);border-radius:var(--r-l);backdrop-filter:blur(14px)}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font:600 11px var(--font);background:var(--panel-3);color:var(--text)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.wait{background:var(--accent-soft);color:var(--accent)}
+#view{position:fixed;inset:var(--top) 0 var(--bottom) 0;z-index:10;pointer-events:none}
+#view > *{pointer-events:auto}
+body:not([data-view="atlas"]) #view{overflow:auto}
+.bottom{position:fixed;inset:auto 0 0 0;height:var(--bottom);display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+  border-top:1px solid var(--line);background:#050505e6;z-index:20;color:var(--muted)}
+.modes{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.modes button{height:28px;padding:0 14px;border-radius:6px;color:var(--muted);font-size:12.5px}
+.modes button[aria-pressed="true"]{background:var(--panel-3);color:var(--text)}
+.empty{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center;padding:40px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sightline · Atlas</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="viewfinder.css">
+<link rel="stylesheet" href="sheet.css">
+<link rel="stylesheet" href="businesses.css">
+</head>
+<body data-view="atlas" data-mode="earth">
+<canvas id="scene" aria-hidden="true"></canvas>
+<header class="top">
+  <a class="brand" href="#atlas"><span class="mark" aria-hidden="true"></span>Sightline</a>
+  <span class="client">Swans</span>
+  <nav class="tabs" aria-label="Views">
+    <a href="#atlas" data-tab="atlas">Atlas</a>
+    <a href="#evidence" data-tab="evidence">Evidence <b id="nEvidence"></b></a>
+    <a href="#businesses" data-tab="businesses">Businesses <b id="nBusinesses"></b></a>
+  </nav>
+  <span class="grow"></span>
+  <a class="btn ghost" href="/">Classic review</a>
+  <a class="btn" id="report" href="/api/report" target="_blank" rel="noopener">Report</a>
+</header>
+<main id="view"></main>
+<footer class="bottom">
+  <span class="coord mono" id="coord">No search yet</span>
+  <div class="modes" role="group" aria-label="Scene">
+    <button type="button" data-mode="earth">Earth</button>
+    <button type="button" data-mode="flight">Flight</button>
+    <button type="button" data-mode="street">3D</button>
+  </div>
+  <span class="status mono" id="status"></span>
+</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
