@@ -4,11 +4,11 @@
   if (!menu) return;
   const shortcuts = document.createElement('div');
   shortcuts.className = 'case-links';
-  for (const [url, label] of [['/zones','Coverage'],['/views','Viewpoints'],['/immersive','Street & 3D'],['/recap','Briefing'],['/replay','Replay']]) {
+  for (const [url, label] of [['/static/next/index.html','Atlas'],['/zones','Coverage'],['/views','Viewpoints'],['/immersive','Street & 3D'],['/recap','Briefing'],['/replay','Replay']]) {
     const a = document.createElement('a');
     a.textContent = label;
     a.href = url;
-    a.title = {Replay:'Illustrative crossing, separate from evidence', Coverage:'Check coverage and public leads',
+    a.title = {Atlas:'Open the interactive case map',Replay:'Illustrative crossing, separate from evidence', Coverage:'Check coverage and public leads',
       'Street & 3D':'On-demand Google Maps views', Viewpoints:'Compare two source photos', Briefing:'Play a visual evidence summary'}[label];
     a.target = '_blank';
     a.rel = 'noopener';
@@ -107,7 +107,7 @@
     const f = target.get('run') === state.id && state.frames.find(f => f.id === target.get('frame'));
     if (!f) return notify('That photo is from an earlier search. Showing the current case.');
     touched = true;
-    select(f, f.detections.find(d => d.status === 'pending') || f.detections[0]);
+    select(f, f.detections.find(d => d.id === target.get('detection')) || f.detections.find(d => d.status === 'pending') || f.detections[0]);
   }
   // One local pass per case, including searches opened in multiple tabs.
   // The server owns the scan and deduplicates this request with manual checks.
@@ -129,7 +129,7 @@
       review = null;
       notified = false;
       for (const link of shortcuts.querySelectorAll('a')) {
-        if (['/views','/recap','/immersive'].includes(link.pathname))
+        if (['/views','/recap','/immersive','/replay'].includes(link.pathname))
           link.search = new URLSearchParams({run:session}).toString();
       }
       if (isLive() && state.detector?.ready) {

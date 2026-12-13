@@ -97,3 +97,92 @@ form.addEventListener("submit", event => {
 byId("criteria").addEventListener("change", progress);
 byId("restart").addEventListener("click", clearChecks);
 progress();
+
+// The incident directory can suggest a state, but never edits the planner.
+const directoryState=byId("incidentState");
+const scope=byId("incidentScope");
+const directory=byId("incidentSources");
+const retryDirectory=byId("retryDirectory");
+const stateNames=new Map(states.split("|").map(item=>[item.slice(0,2),item.slice(3)]));
+let requestNumber=0;
+let inFlight;
+function incidentTiming(){
+  const date=byId("date").value, time=byId("incidentTime").value;
+  const warning=byId("incidentTiming");
+  warning.classList.toggle("specified",Boolean(date&&time));
+  if(date&&time){
+    warning.textContent="Date and local time entered. Check the time zone and distinguish incident time from publication time.";
+  }else{
+    const missing=date?"time":time?"date":"date and time";
+    warning.textContent="Incident "+missing+" unknown. Confirm the local event time before matching any report or video.";
+  }
+}
+function agencyRecord(source){
+  if(!source?.agency || !source.url)return;
+  let url;
+  try{url=new URL(source.url)}catch{return}
+  if(url.protocol!=="https:" || url.username || url.password)return;
+  const li=document.createElement("li");
+  const link=document.createElement("a");
+  link.textContent=source.agency+" ↗";
+  link.href=url.href;
+  link.target="_blank";
+  link.rel="noopener noreferrer nofollow";
+  link.referrerPolicy="no-referrer";
+  const kind=document.createElement("span");
+  kind.textContent=source.kind||"Public record";
+  const note=document.createElement("p");
+  note.textContent=source.limit||"Verify the jurisdiction and date before relying on this source.";
+  li.append(link,kind,note);
+  directory.append(li);
+}
+async function loadDirectory(){
+  const code=directoryState.value;
+  if(code&&!stateNames.has(code))return;
+  const token=++requestNumber;
+  inFlight?.abort();
+  const request=inFlight=new AbortController();
+  const timeout=setTimeout(()=>request.abort(),9000);
+  scope.textContent="Loading the local directory…";
+  directory.replaceChildren();
+  retryDirectory.hidden=true;
+  try{
+    const path="/api/incident-sources"+(code?"?state="+encodeURIComponent(code):"");
+    const response=await fetch(path,{cache:"no-store",redirect:"error",signal:request.signal});
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(token!==requestNumber)return;
+    if(!Array.isArray(result.states)||!Array.isArray(result.sources)||
+       (code&&result.state!==code))throw Error();
+    const available=[...new Set(result.states)].filter(key=>stateNames.has(key));
+    if(code&&!available.includes(code))available.push(code);
+    available.sort((a,b)=>stateNames.get(a).localeCompare(stateNames.get(b)));
+    directoryState.replaceChildren(new Option("Use current case",""));
+    for(const key of available)directoryState.add(new Option(stateNames.get(key)+" · "+key,key));
+    directoryState.value=code;
+    const name=stateNames.get(result.state);
+    const region=code?name+" · selected manually":name?name+" · approximate state, verify jurisdiction":"State unknown · choose a state to check local sources";
+    result.sources.forEach(agencyRecord);
+    const count=directory.childElementCount;
+    scope.textContent=region+" · "+(count?count+" listed source"+(count===1?"":"s"):"No sources listed for this selection.");
+  }catch{
+    if(token!==requestNumber)return;
+    scope.textContent="The local directory is unavailable. You can still prepare search links below.";
+    retryDirectory.hidden=false;
+  }finally{
+    clearTimeout(timeout);
+    if(token===requestNumber)inFlight=null;
+  }
+}
+directoryState.addEventListener("change",()=>{
+  clearChecks();
+  loadDirectory();
+});
+retryDirectory.addEventListener("click",loadDirectory);
+form.addEventListener("input",event=>{
+  if(event.target.id!=="confirm")clearChecks();
+  incidentTiming();
+});
+form.addEventListener("reset",()=>queueMicrotask(incidentTiming));
+incidentTiming();
+loadDirectory();

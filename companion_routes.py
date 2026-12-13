@@ -2,10 +2,14 @@
 import json
 import mimetypes
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
+import addresses
 import agencies
 import auto_review
 import immersive
+import incident_sources
+import draft_address
 import business_audit
 import context_links
 import mapillary_views
@@ -27,15 +31,21 @@ ASSETS = {
     **{"/" + name + ext: "companion/" + name + ext
        for name in ("earth", "pano") for ext in (".js", ".css")},
     "/map-loader.js": "companion/map-loader.js",
+    "/open-city.js": "companion/open-city.js",
     "/location-map.js": "companion/location-map.js",
     "/refine.js": "companion/refine.js",
     "/checks.js": "companion/checks.js",
     "/review-tools.js": "companion/review-tools.js",
+    "/handoff.js": "companion/handoff.js",
+    "/handoff.css": "companion/handoff.css",
     "/replay": "replay/index.html",
+    **{"/replay/" + name: "replay/vendor/" + name for name in (
+        "three.module.js", "three.core.min.js", "maplibre-gl.js", "maplibre-gl.css")},
     **{"/replay/" + name: "replay/" + name for name in (
-        "scene.js", "parse.js", "player.js", "style.css")},
+        "scene.js", "parse.js", "player.js", "style.css", "city.js", "city.css",
+        "location.js", "real.js", "observer.js", "observer.css", "roads.js", "visibility.js", "vehicle-layer.js")},
 }
-POSTS = {"/api/visual-check", "/api/auto-review", "/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
+POSTS = {"/api/outer-addresses", "/api/visual-check", "/api/auto-review", "/api/shops", "/api/branch-check", "/api/street-view", "/api/mapillary", "/api/second-look"}
 
 
 def coverage(case):
@@ -65,10 +75,20 @@ def get(handler, path, engine):
     if path in ASSETS:
         file = BASE / ASSETS[path]
         handler.send(file.read_bytes(), mimetypes.guess_type(str(file))[0] or "application/octet-stream")
+    elif path.startswith("/demo-map/") or path == "/api/demo-map":
+        import prepare_map
+        if path == "/api/demo-map":
+            handler.send(dict(ready=prepare_map.ready(), source=prepare_map.SOURCE))
+        else:
+            tile = prepare_map.read_tile(path[len("/demo-map/"):])
+            if not tile:
+                return False
+            handler.send(tile, "application/vnd.mapbox-vector-tile")
     elif path == "/":
         # Keep the team's standalone UI files independent of these optional tools.
         html = (BASE / "static/index.html").read_text(encoding="utf-8")
         hook = '<script defer src="/review-tools.js"></script>'
+        hook += '<link rel="stylesheet" href="/handoff.css"><script defer src="/handoff.js"></script>'
         hook += '<script defer src="/checks.js"></script>'
         hook += '<script defer src="/refine.js"></script>'
         handler.send(html.replace('</head>', hook + '</head>', 1), "text/html; charset=utf-8")
@@ -86,6 +106,13 @@ def get(handler, path, engine):
                 # No pending checks leave the server until a user chooses the proposed crops.
                 state["checks"] = _checks(case)
         handler.send(state)
+    elif path == "/api/incident-sources":
+        case = engine.current()
+        code = parse_qs(urlsplit(getattr(handler, 'path', '')).query).get('state', [''])[0].upper()
+        if code not in agencies.DIRECTORY:
+            code = agencies.options(case.snapshot())['suggestion']
+        handler.send(dict(id=case.id, state=code, states=sorted(agencies.DIRECTORY),
+                          sources=incident_sources.for_state(code)))
     elif path == "/api/agencies":
         state = engine.current().snapshot()
         handler.send(dict(agencies.options(state), id=state["id"]))
@@ -102,7 +129,8 @@ def get(handler, path, engine):
 def _checks(case):
     """Snapshot local cues and completed visual opinions for the final review."""
     attempts = getattr(case, "_visual_attempts", {})
-    hints = getattr(case, "_second_look_hints", {})
+    hints = {**getattr(case, "_grounding_hints", {}), **getattr(case, "_second_look_hints", {})}
+    drafts, checks = {}, {}
     eligible, opinions = [], {}
     for fid, frame in case.frames.items():
         for mark in frame["detections"]:
@@ -111,12 +139,21 @@ def _checks(case):
                 _, (x, y, right, bottom) = visual_check._proposal(case, fid, mid)
             except ValueError:
                 continue
+            if mid in getattr(case, "_grounding", {}):
+                checks[mid] = dict(case._grounding[mid])
+            elif mark["model"].startswith("YOLOE tiled"):
+                checks[mid] = dict(verdict="supported", reason="YOLOE and OWLv2 located the same candidate on separate crops.")
+            if fid not in drafts:
+                draft = draft_address.for_frame(case, fid)
+                draft["property_status"] = case.property_checks.get(draft["address"], {}).get("status", "")
+                drafts[fid] = draft
             if attempts.get(mid):
                 opinions[mid] = attempts[mid].copy()
             elif (mid not in attempts and 8 <= right-x <= frame["width"]/4
                   and 8 <= bottom-y <= frame["height"]/4):
                 eligible.append(mid)
-    return dict(available=visual_check.enabled(), remaining=max(0, 3-len(attempts)),
+    return dict(available=visual_check.enabled(), remaining=visual_check.remaining(case),
+                drafts=drafts, grounding=checks, county=getattr(case, "_county_check", None),
                 eligible=eligible, opinions=opinions, business=business_audit.summary(case.biz),
                 numbers={fid: [h["address"] for h in rows] for fid, rows in hints.items() if rows})
 
@@ -157,7 +194,11 @@ def post(path, body, engine):
     case = engine.current(body.get("run_id") or "")
     if case.mode != "live" or case.cancel.is_set():
         raise ValueError("Start a live search before using this tool.")
-    if path == "/api/visual-check":
+    if path == "/api/outer-addresses":
+        extended = addresses.lookup_extended(case.lat, case.lng)
+        result = {"rows": [row for row in extended if 100 < row["distance"] <= 150],
+                  "partial": bool(getattr(extended, "partial", False))}
+    elif path == "/api/visual-check":
         if body.get("consent") is not True:
             raise ValueError("Review the public crop before requesting a visual check.")
         result = visual_check.check(case, body.get("frame_id"), body.get("detection_id"))

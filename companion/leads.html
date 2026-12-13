@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Public witness leads · Sightline</title>
 <link rel="stylesheet" href="/zones.css">
 <link rel="stylesheet" href="/leads.css">
@@ -29,6 +30,25 @@
     <a href="/zones">← Back to coverage</a>
   </div>
   <noscript>Enable JavaScript to prepare search links locally.</noscript>
+  <p id="incidentTiming" class="tip" role="status">Incident date and time unknown. Confirm the local event time before matching any report or video.</p>
+  <section class="directory" aria-labelledby="directoryTitle">
+    <div class="directoryHead">
+      <div>
+        <h2 id="directoryTitle">Incident source directory</h2>
+        <p>Changing the directory sends only a state code to this server. External sites receive no search until you open a link.</p>
+      </div>
+      <label>Directory state
+        <select id="incidentState" autocomplete="off" aria-describedby="incidentScope"><option value="">Use current case</option></select>
+      </label>
+    </div>
+    <div class="indexBar">
+      <p id="incidentScope" role="status">Loading the local directory…</p>
+      <a href="#planner">Search planner ↓</a><a href="#checksTitle">Analyst checklist ↓</a>
+    </div>
+    <p class="scopeNote">City sources are examples within a state. Verify the road and investigating agency before using them.</p>
+    <button id="retryDirectory" type="button" hidden>Retry directory</button>
+    <ol id="incidentSources" aria-label="Public incident sources"></ol>
+  </section>
   <div class="planner">
     <form id="planner" autocomplete="off" spellcheck="false">
       <h2>Incident location</h2>
@@ -39,7 +59,9 @@
         <label>City<input id="city" placeholder="Springfield" maxlength="48" required></label>
         <label>State or territory<select id="state" required><option value="">Choose state</option></select></label>
         <label>Incident date <small>Optional</small><input id="date" type="date" min="1900-01-01"></label>
+        <label>Local time <small>Optional</small><input id="incidentTime" type="time" aria-describedby="timeHint"></label>
       </div>
+      <p id="timeHint">Time stays in this tab. Enter a date only if you want to include it in search links.</p>
       <label class="confirm"><input id="confirm" type="checkbox" required> I’ve checked that these details are public and contain no personal information.</label>
       <div class="actions">
         <button class="primary" type="submit">Prepare links <span aria-hidden="true">→</span></button>
@@ -59,8 +81,8 @@
     </section>
   </div>
   <section class="checks" aria-labelledby="checksTitle">
-    <h2 id="checksTitle">Check a public post</h2>
-    <p>Review one lead at a time. Leave anything you can’t verify unchecked. Keep the source link and attribution, and avoid contacting people or downloading media.</p>
+    <h2 id="checksTitle">Analyst checklist</h2>
+    <p>Review one lead at a time. Checks stay in this tab. Leave anything you can’t verify unchecked. Keep the source link and attribution, and avoid contacting people or downloading media.</p>
     <div id="criteria">
       <label><input type="checkbox" value="time"><span><strong>Incident time</strong>Does the event time match, separate from when the post went up?</span></label>
       <label><input type="checkbox" value="location"><span><strong>Location</strong>Do signs, landmarks and the direction of travel match this road?</span></label>

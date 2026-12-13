@@ -10,10 +10,15 @@ import street_frame
 BASE = Path(__file__).resolve().parent
 CSP = ("default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
        "script-src 'self' 'unsafe-eval' https://maps.googleapis.com https://maps.gstatic.com blob:; "
-       "img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; "
+       "img-src 'self' https://tiles.openfreemap.org data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
        "worker-src 'self' blob:; frame-src https://*.google.com https://www.openstreetmap.org; "
-       "connect-src 'self' https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:")
+       "connect-src 'self' https://tiles.openfreemap.org https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:")
+
+
+ATLAS_CSP = ("default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
+             "worker-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org; "
+             "img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
 
 
 def browser_key():

@@ -1,5 +1,6 @@
 """Offline tests using synthetic public address records."""
 import json
+import math
 import unittest
 from unittest.mock import Mock, patch
 
@@ -26,6 +27,47 @@ def feature(y=LAT, x=LNG, **kwargs):
 
 @patch('addresses.requests.get')
 class LookupTests(unittest.TestCase):
+    def test_extended_exact_boundaries_and_default_search_stay_separate(self, get):
+        scale = math.pi * 6371008.8 / 180
+        entries = [feature(d/scale, 0, AddNo_Full=str(i+1))
+                   for i, d in enumerate((150.01, 150, 149.99, 100.01, 100, 99.99))]
+        get.return_value = response(dict(features=entries))
+        outer = addresses.lookup_extended(0, 0)
+        inner = addresses.lookup(0, 0)
+        self.assertIsInstance(outer, addresses.AddressResults)
+        self.assertFalse(outer.partial)
+        self.assertEqual([round(x['distance'], 3) for x in outer], [100.01, 149.99, 150])
+        self.assertEqual([round(x['distance'], 3) for x in inner], [99.99, 100])
+        self.assertEqual([c.kwargs['params']['distance'] for c in get.call_args_list], [150, 100])
+        self.assertTrue(all(c.args[0] == addresses._NAD for c in get.call_args_list))
+
+    def test_extended_uses_geometry_before_dedup_and_retains_page_on_failure(self, get):
+        get.side_effect = [response(dict(exceededTransferLimit=True, features=[
+            feature(LAT+.0002, OBJECTID=1, distance=120),
+            feature(LAT+.0011, OBJECTID=2, distance=50),
+            feature(LAT+.0012, OBJECTID=3),
+            feature(LAT+.0011, OBJECTID=4, AddNo_Full='13', Zip_Code=None)])), requests.Timeout()]
+        with self.assertLogs('addresses', 'WARNING'):
+            rows = addresses.lookup_extended(LAT, LNG)
+        self.assertTrue(rows.partial)
+        self.assertEqual(len(rows), 1)
+        self.assertIn('objectIds=2', rows[0]['source_url'])
+        self.assertTrue(100 < rows[0]['distance'] <= 150)
+
+    def test_extended_never_falls_back_even_in_a_local_service_area(self, get):
+        get.side_effect = [response(dict(features=[])), requests.Timeout()]
+        clean = addresses.lookup_extended(37.7763, -122.4327)
+        self.assertEqual(clean, [])
+        self.assertFalse(clean.partial)
+        with self.assertLogs('addresses', 'WARNING'):
+            failed = addresses.lookup_extended(34.1, -118.33)
+        self.assertEqual(failed, [])
+        self.assertTrue(failed.partial)
+        with self.assertRaises(ValueError):
+            addresses.lookup_extended(None, 0)
+        self.assertEqual(get.call_count, 2)
+        self.assertTrue(all(c.args[0] == addresses._NAD for c in get.call_args_list))
+
     def test_bad_centres_fail_before_lookup(self, get):
         for pair in [(False, 0), (91, -73), ('nan', None), (0, 189), (0, 'inf'), (float('nan'), 0)]:
             with self.assertRaises(ValueError):

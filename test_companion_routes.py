@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
+import addresses
 import companion_routes as routes
 from engine import Case, Engine
 
@@ -68,6 +69,28 @@ class CompanionRoutes(TestCase):
         self.assertNotIn(self.google["address"], json.dumps(checks))
         self.assertNotIn(self.google["phone"], json.dumps(checks))
         self.assertEqual(len(self.case.biz), 2)
+
+    def test_incident_directory_and_override(self):
+        handler = Mock(spec=["send", "path"])
+        handler.path = "/api/incident-sources?state=tx"
+        self.assertTrue(routes.get(handler, "/api/incident-sources", self.engine))
+        result = handler.send.call_args.args[0]
+        self.assertEqual(result["state"], "TX")
+        self.assertEqual(len(result["states"]), 51)
+        self.assertGreater(len(result["sources"]), 3)
+        self.assertNotIn("lat", result)
+        self.assertNotIn("lng", result)
+        self.assertEqual(result["id"], self.case.id)
+
+    def test_outer_ring_is_private_and_separate(self):
+        rows = addresses.AddressResults([dict(distance=x) for x in [99,100,100.1,150,151]], partial=True)
+        with patch("addresses.lookup_extended",return_value=rows) as query:
+            result = self.post("/api/outer-addresses",lat=42,lng=-7)
+            query.assert_called_once_with(self.case.lat,self.case.lng)
+        self.assertEqual(result["rows"],[dict(distance=100.1),dict(distance=150)])
+        self.assertTrue(result["partial"])
+        self.assertEqual(self.case.addr,[])
+        self.assertEqual(len(self.case.biz),1)
 
     def test_optional_visual_opinion_needs_consent_and_cannot_approve(self):
         with patch("visual_check.check") as check, patch("visual_check.enabled", return_value=True):

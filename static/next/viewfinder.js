@@ -6,6 +6,7 @@ import { esc, score, day, crop, statusPill } from './ui.js';
 
 // Drafts survive re-renders and remounts (every hash change remounts the view).
 const drafts = new Map();
+let draftRun = null;
 const draftOf = id => {
   let d = drafts.get(id);
   if (!d) { d = { address: '', proof: '', seen: false }; drafts.set(id, d); }
@@ -53,6 +54,7 @@ const SKELETON = `
 
 export function mount(root, ctx, args) {
   const store = ctx.store;
+  let run = store.state?.id;
   let id = (args && args[0]) || '';
   try { id = decodeURIComponent(id); } catch (e) { /* keep raw */ }
   if (drafts.has(id)) drafts.get(id).seen = false; // the tick never carries over from an earlier visit
@@ -76,7 +78,11 @@ export function mount(root, ctx, args) {
     let det = idx >= 0 ? list[idx] : null, frame = det ? det.frame : null;
     if (emptyFrame) {
       const f = frames.find(x => x.id === emptyFrame);
-      if (f) { frame = f; det = null; } else emptyFrame = null;
+      if (f) {
+        frame = f; det = null;
+        const first = f.detections.find(d => d.status === 'pending') || f.detections[0];
+        if (first) { emptyFrame = null; ctx.go(route(first.id)); }
+      } else emptyFrame = null;
     }
     cur = { list, idx: det ? idx : -1, det, frame, frames };
   }
@@ -91,11 +97,18 @@ export function mount(root, ctx, args) {
   function render() {
     if (!alive) return;
     if (!store.state) return message('Loading', 'Loading proposals…');
+    run ??= store.state.id;
+    if (draftRun !== store.state.id) { drafts.clear(); draftRun = store.state.id; }
+    if (store.state.id !== run) return message('Search changed', 'Open a proposal from the current search.');
     resolve();
     if (!cur.frame) return message('Proposal not found', 'This proposal is not in the current search.');
     if (!built) build();
     renderStage();
     renderRail();
+    const detection = cur.det?.id ?? null;
+    if (store.selected.frame !== cur.frame.id || store.selected.detection !== detection) {
+      store.select({frame: cur.frame.id, detection, business: null});
+    }
   }
 
   // ---------- stage ----------
@@ -104,8 +117,20 @@ export function mount(root, ctx, args) {
     $ = { count: q('.vf-count'), pct: q('.vf-pct'), port: q('.vf-port'), canvas: q('.vf-canvas'), img: q('.vf-canvas img'),
       boxes: q('.vf-boxes'), note: q('.vf-note'), attr: q('.vf-attr'), strip: q('.vf-strip'), body: q('.vf-rail-body'), dock: q('.vf-dock') };
     built = true; stageFrame = stageKey = railKey = null;
-    $.img.addEventListener('load', () => { loaded = true; failed = false; $.port.classList.add('ready'); $.note.textContent = ''; layout(); syncDock(); });
-    $.img.addEventListener('error', () => { loaded = false; failed = true; $.port.classList.remove('ready'); $.note.textContent = 'This photo could not be loaded.'; syncDock(); });
+    const img = $.img;
+    const current = () => alive && built && img === $.img && store.state?.id === run &&
+      img.getAttribute('src') === cur.frame?.url;
+    function unavailable() {
+      if (!current()) return;
+      loaded = false; failed = true; $.port.classList.remove('ready');
+      $.note.textContent = 'This photo could not be loaded.'; syncDock();
+    }
+    img.addEventListener('load', () => {
+      if (!current()) return;
+      if (img.naturalWidth !== cur.frame.width || img.naturalHeight !== cur.frame.height) return unavailable();
+      loaded = true; failed = false; $.port.classList.add('ready'); $.note.textContent = ''; layout(); syncDock();
+    });
+    img.addEventListener('error', unavailable);
     $.port.addEventListener('wheel', onWheel, { passive: false });
     $.port.addEventListener('pointerdown', onDown);
     $.port.addEventListener('pointermove', onMove);
@@ -234,6 +259,7 @@ export function mount(root, ctx, args) {
       b.style.width = (Math.max(1, x1 - x0) / f.width * 100) + '%';
       b.style.height = (Math.max(1, y1 - y0) / f.height * 100) + '%';
       if (active) {
+        b.dataset.detection = d.id;
         const tag = document.createElement('span');
         tag.className = 'vf-tag mono' + (y0 / f.height < 0.07 ? ' below' : '');
         tag.textContent = score(d.score) || 'Manual';
@@ -271,7 +297,7 @@ export function mount(root, ctx, args) {
     const sample = store.state.mode === 'sample';
     const key = JSON.stringify([det ? [det.id, det.status, det.address, det.proof, det.label, det.score, det.address_source, det.address_url] : frame.id, idx, list.length, sample]);
     if (key !== railKey) { railKey = key; buildRail(sample); }
-    if (det && det.status === 'pending') loadAddresses(frame);
+    if (!sample && det && det.status === 'pending') loadAddresses(frame);
     syncDock();
   }
 
@@ -285,6 +311,7 @@ export function mount(root, ctx, args) {
       <button type="button" class="vf-nav" data-step="1" data-f="next" aria-label="Next proposal" title="Next (N)"${list.length < (det ? 2 : 1) ? ' disabled' : ''}>→</button>`;
 
     if (!det) {
+      addrKey = null;
       $.body.innerHTML = `<div class="vf-head"><span class="eyebrow">No proposal</span>${nav}</div>
         <div class="vf-title"><h2>No proposals in this photo</h2></div>
         <p class="vf-quiet">The detector proposed no camera here. Pick another photo, or go back to the proposals.</p>`;
@@ -299,7 +326,11 @@ export function mount(root, ctx, args) {
       <div class="vf-conf"><span class="eyebrow">Confidence</span><span class="mono">${esc(sc || 'Manual')}</span><div class="vf-track"><i></i></div></div>`;
     let dock = '<p class="vf-error" role="alert" hidden></p>';
 
-    if (det.status === 'pending') {
+    if (det.status === 'pending' && sample) {
+      html += '<p class="vf-quiet">Practice photo. Inspect the proposal or reject it. Sample photos cannot enter a report.</p>';
+      dock += `<div class="vf-actions"><button type="button" class="btn danger" data-act="reject">Reject</button>
+        <button type="button" class="btn accent" data-step="1"${list.length < 2 ? ' disabled' : ''}>Next proposal</button></div>`;
+    } else if (det.status === 'pending') {
       html += `<div class="vf-form">
         <label class="vf-label" for="vf-address">Which address is this building?</label>
         <input id="vf-address" class="vf-input" data-f="address" type="text" maxlength="220" autocomplete="off" spellcheck="false" placeholder="Number, street, city, state ZIP" value="${esc(draft.address)}">
@@ -307,7 +338,6 @@ export function mount(root, ctx, args) {
         <label class="vf-label" for="vf-proof">How does the building match?</label>
         <input id="vf-proof" class="vf-input" data-f="proof" type="text" maxlength="500" autocomplete="off" placeholder="Name on canopy matches the city hotel list" value="${esc(draft.proof)}">
         <label class="vf-check"><input type="checkbox" data-f="seen"${draft.seen ? ' checked' : ''}><span>I can see the camera and verify this address.</span></label>
-        ${sample ? '<p class="vf-quiet">Practice review. Sample photos cannot enter a report.</p>' : ''}
       </div>`;
       dock += `<p class="vf-need mono" id="vf-need"></p>
         <div class="vf-actions">
@@ -347,7 +377,7 @@ export function mount(root, ctx, args) {
   function loadAddresses(frame) {
     const s = store.state, known = Array.isArray(s.addresses) ? s.addresses : [];
     const stage = s.stages && s.stages.addresses;
-    const key = JSON.stringify([frame.id, known.length, stage]);
+    const key = JSON.stringify([run, frame.id, known.length, stage]);
     if (key === addrKey) return;
     addrKey = key;
     if (!known.length && s.running && (stage === 'pending' || stage === 'running')) {
@@ -355,8 +385,8 @@ export function mount(root, ctx, args) {
       return renderCands();
     }
     if (addr.status === 'idle') { addr = { status: 'loading', rows: known }; renderCands(); }
-    store.api('addresses?frame_id=' + encodeURIComponent(frame.id)).then(data => {
-      if (!alive || key !== addrKey) return;
+    store.api('addresses?' + new URLSearchParams({run_id:run, frame_id:frame.id})).then(data => {
+      if (!alive || key !== addrKey || store.state?.id !== run || cur.frame?.id !== frame.id) return;
       const rows = data && Array.isArray(data.addresses) ? data.addresses : [];
       const used = new Set(rows.map(r => r.address));
       const rest = (store.state && Array.isArray(store.state.addresses) ? store.state.addresses : []).filter(r => !used.has(r.address));
@@ -364,7 +394,7 @@ export function mount(root, ctx, args) {
       renderCands();
     }).catch(e => {
       console.warn(e);
-      if (!alive || key !== addrKey) return;
+      if (!alive || key !== addrKey || store.state?.id !== run || cur.frame?.id !== frame.id) return;
       addr = { status: 'error', rows: known };
       renderCands();
     });
@@ -394,7 +424,8 @@ export function mount(root, ctx, args) {
   // Same gate as the classic form: photo loaded, checkbox ticked, address required, match note of 5+ characters.
   function canConfirm() {
     const d = cur.det && cur.det.status === 'pending' && drafts.get(cur.det.id);
-    return !!(d && loaded && !busy && d.seen && d.address.trim() && d.proof.trim().length >= 5);
+    return !!(store.state?.id === run && store.state.mode === 'live' &&
+      d && loaded && !busy && d.seen && d.address.trim() && d.proof.trim().length >= 5);
   }
   function syncDock() {
     if (!built || !$.dock) return;
@@ -415,7 +446,7 @@ export function mount(root, ctx, args) {
 
   async function decide(status) {
     const det = cur.det, frame = cur.frame;
-    if (busy || !det || !frame || !store.state) return;
+    if (busy || !alive || !built || !det || !frame || store.state?.id !== run) return;
     const draft = draftOf(det.id);
     const address = status === 'confirmed' ? draft.address.trim() : '';
     const proof = status === 'confirmed' ? draft.proof.trim() : '';
@@ -424,17 +455,22 @@ export function mount(root, ctx, args) {
     busy = true; error = ''; syncDock();
     let saved = false;
     try {
-      await store.api('review', { run_id: store.state.id, frame_id: frame.id, detection_id: det.id, status, address, proof });
+      const response = await store.api('review', { run_id: run, frame_id: frame.id, detection_id: det.id, status, address, proof });
+      if (store.state?.id !== run) return;
+      if (response.id !== run) throw new Error('This search has changed. Refresh the review.');
       saved = true;
       draftOf(det.id).seen = false;
       await store.refresh();
     } catch (e) {
       error = (saved ? 'Saved, but the list could not be refreshed: ' : '') + ((e && e.message) || 'The request failed.');
+    } finally {
+      busy = false;
+      if (alive && store.state?.id === run) syncDock();
     }
-    busy = false;
-    if (!alive) return;
+    if (!alive || store.state?.id !== run || cur.det?.id !== det.id || cur.frame?.id !== frame.id) return;
     if (!saved || status === 'pending' || error) return render();
     const list = store.proposals(), at = list.findIndex(p => p.id === det.id);
+    if (at < 0 || list[at].status !== status) return;
     const order = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))];
     const next = order.find(p => p.status === 'pending' && p.id !== det.id);
     ctx.go(next ? route(next.id) : 'evidence');
@@ -451,6 +487,11 @@ export function mount(root, ctx, args) {
   }
 
   // ---------- events ----------
+  function uncheck() {
+    draftOf(cur.det.id).seen = false;
+    const tick = q('[data-f="seen"]');
+    if (tick) tick.checked = false;
+  }
   function onClick(e) {
     const t = e.target.closest('[data-go],[data-step],[data-z],[data-frame],[data-cand],[data-act]');
     if (!t || !host.contains(t) || t.disabled) return;
@@ -462,10 +503,16 @@ export function mount(root, ctx, args) {
       const f = store.frames().find(x => x.id === d.frame);
       if (!f || (cur.det && f === cur.frame)) return;
       const first = f.detections.find(x => x.status === 'pending') || f.detections[0];
-      if (first) open(first.id); else { emptyFrame = f.id; render(); }
+      if (first) open(first.id);
+      else {
+        if (cur.det) uncheck();
+        emptyFrame = f.id;
+        render();
+      }
     } else if (d.cand !== undefined) {
       const row = top[Number(d.cand)];
       if (!row || !cur.det) return;
+      if (draftOf(cur.det.id).address !== row.address) uncheck();
       draftOf(cur.det.id).address = row.address;
       const input = q('[data-f="address"]'), proof = q('[data-f="proof"]');
       if (input) input.value = row.address;
@@ -479,8 +526,8 @@ export function mount(root, ctx, args) {
     const k = e.target && e.target.getAttribute && e.target.getAttribute('data-f');
     if (!cur.det || !k) return;
     const d = draftOf(cur.det.id);
-    if (k === 'address') { d.address = e.target.value; markCands(); }
-    else if (k === 'proof') d.proof = e.target.value;
+    if (k === 'address') { if (d.address !== e.target.value) uncheck(); d.address = e.target.value; markCands(); }
+    else if (k === 'proof') { if (d.proof !== e.target.value) uncheck(); d.proof = e.target.value; }
     else if (k === 'seen') d.seen = !!e.target.checked;
     else return;
     error = '';

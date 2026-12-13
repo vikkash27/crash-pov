@@ -63,7 +63,7 @@
   function sync() {
     if (session && !session.saving && !active(session)) dismiss('The selection changed. Reopen the current proposal.');
     let button = $('refineCrop');
-    if (chosen()?.status!=='pending') return button?.remove();
+    if (chosen()?.status!=='pending' || chosen()?.refined_from) return button?.remove();
     if (!button) {
       button = document.createElement('button');
       button.type='button';
@@ -194,7 +194,7 @@
       const previous=new Set(fresh.detections.map(d=>d.id));
       if($('decision')) drafts.set(draftKey(),{address:$('address').value,proof:$('proof').value});
       status.textContent='Saving manual mark…';
-      const ok=await change('mark',{frame_id:s.frame,run_id:s.run,box},()=>{
+      const ok=await change('mark',{frame_id:s.frame,run_id:s.run,box,refined_from:s.id},()=>{
         const added=original(state,s)?.detections.find(d=>!previous.has(d.id) && d.model==='Manual' &&
           d.status==='pending' && equal(d.box,box));
         if(!added || detectionId!==s.id || frameId!==s.frame) return;

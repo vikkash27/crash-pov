@@ -7,10 +7,18 @@
   const actor = /\b(?:i|we|my (?:car|vehicle)|our (?:car|vehicle)|(?:car|vehicle|driver|unit)\s*#?\s*(?:a|b|1|2|one|two)|(?:a|an|the|another|first|second|other|the other|the second) (?:car|vehicle|driver|truck|suv|van)|(?:car|truck|vehicle)(?= (?:was|came|coming|crossed|from))|they|he|she|b)\b/g;
   const cardinal = /\b(north|east|south|west|[nesw])(?:[ -]?bound|wards?)?\b/g;
   const relative = /\b(?:from|out of) (?:my |our |the )?(left|right)(?:[ -]hand)?\b/g;
-  const diagonal = /\b(?:north|south)[ -]?(?:east|west)|\b[ns][ew](?:bound)?\b/;
+  const diagonal = /\b(?:north|south)[ -]?(?:east|west)|\b[ns](?:\. ?|-)?[ew](?:bound)?\b/;
   const speed = /([+-]?\d+(?:\.\d+)?)\s*(?:-\s*)?(mph|mi\s*\/\s*h|miles? (?:per|an) hour|kph|kmph|km\s*\/\s*h|(?:km|kilomet(?:er|re)s?) (?:per|an) hour)\b/g;
   const uncertain = /n't\b|\b(?:not|never|unsure|unknown|possibly|maybe|either|uncertain|might|cannot)\b/;
   const stationary = /\b(?:parked|stationary|stopped|waiting|at a standstill|not moving|wasn't moving|weren't moving)\b/;
+
+  function unsupportedAngle(text) {
+    if (/\b(?:diagonal(?:ly)?|oblique(?:ly)?|skewed|(?:acute|obtuse|shallow|sharp) angles?|at an angle(?! of \d)|not (?:at )?(?:a )?right angles?)\b/.test(text)) return true;
+    for (const m of text.matchAll(/\b(\d+(?:\.\d+)?)[ -]*(?:°|deg(?:rees?)?\b)/g)) {
+      if (Number(m[1]) !== 90) return true;
+    }
+    return false;
+  }
 
   function travelSpeed(match) {
     const before = match.input.slice(0, match.index);
@@ -27,7 +35,8 @@
     for (const m of text.matchAll(actor)) {
       if (/^(?:the|a) /.test(m[0]) && /\b(?:driving|in) $/.test(text.slice(0, m.index))) continue;
       parts[who] += ' ' + text.slice(start, m.index);
-      const firstCar = !start && /^(?:a|the) /.test(m[0]) && /\b(?:another|second) (?:car|vehicle|driver|truck)\b/.test(text);
+      const firstCar = !start && /^(?:a|the) /.test(m[0]) &&
+        /\b(?:another|second|the other) (?:car|vehicle|driver|truck|suv|van)\b/.test(text.slice(m.index + m[0].length));
       who = firstCar || /^(?:i|we|my |our |first )|(?:car|vehicle|driver|unit)\s*#?\s*(?:a|1|one)$/.test(m[0]) ? 'a' : 'b';
       start = m.index + m[0].length;
     }
@@ -50,6 +59,10 @@
       const before = part.slice(0, m.index);
       const after = part.slice(m.index + m[0].length);
       if (before.endsWith("'")) continue; // "she's" and "driver's" do not imply south.
+      // A location or orientation alone does not establish a travel heading.
+      if (!/bound|ward/.test(m[0]) && !/\b(?:from|out of) (?:the |my |due )?$/.test(before) &&
+          (/^ (?:of|side)\b/.test(after) ||
+          /\b(?:to (?:my|our|his|her|their)|facing(?: due)?) $/.test(before))) continue;
       if (/\b(?:on|along|at|onto) (?:the )?$/.test(before) &&
           !/bound|ward/.test(m[0])) continue;
       if (/^ (?:street|st|road|rd|ave|avenue|blvd|lane|ln)\b/.test(after)) continue;
@@ -75,6 +88,12 @@
     let aDir = heading(a);
     let bDir = heading(b, aDir || 'N');
     if (!aDir && b.match(relative)) missing.add('bDir');
+    if (unsupportedAngle(text)) {
+      // Keep a stated approach side for the preview, but flag the forced 90° path.
+      missing.add('bDir');
+      if (unsupportedAngle(a)) missing.add('aDir');
+      notes.push('The sketch forces a perpendicular crossing. It cannot represent the stated angle.');
+    }
     if (stationary.test(text)) {
       notes.push('Both cars move in this perpendicular crossing. A stationary vehicle cannot be shown.');
     } else if (diagonal.test(text) || /\b(?:turn\w*|merge\w*|merging|u-turn|roundabout|curv\w*|rear[ -]?end\w*|head[ -]?on|same (?:direction|lane)|opposite direction|parallel|overtak\w*|revers\w*)\b/.test(text)) {

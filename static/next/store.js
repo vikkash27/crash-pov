@@ -1,11 +1,16 @@
 // Data layer for the "next" shell. Read-mostly wrapper over the existing local API.
 // Views import { store } and never call fetch themselves.
 const listeners = new Set();
+let version = 0, switching = 0, failures = 0;
+const requested = new Set();
+const active = s => s?.running || ['waiting', 'running'].includes(s?.auto_review?.state);
 
 export async function api(route, body) {
-  const response = await fetch('/api/' + route, body === undefined ? { cache: 'no-store' } : {
+  const options = body === undefined ? { cache: 'no-store' } : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  };
+  if (route === 'state' || route === 'auto-review') options.signal = AbortSignal.timeout?.(15000);
+  const response = await fetch('/api/' + route, options);
   const data = await response.json();
   if (!response.ok || data.error) throw new Error(data.error || response.statusText);
   return data;
@@ -35,17 +40,59 @@ export const store = {
   api,
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   emit(what = 'state') { for (const fn of [...listeners]) { try { fn(what, this); } catch (e) { console.error(e); } } },
-  set(snapshot) { if (snapshot && Array.isArray(snapshot.frames)) { this.state = snapshot; this.emit('state'); } return this.state; },
-  async refresh() { return this.set(await api('state')); },
-  async run(lat, lng) { this.set(await api('run', { lat, lng })); this.poll(); },
-  async sample() { this.set(await api('sample', {})); this.poll(); },
-  poll() {
+  set(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.frames)) return this.state;
+    ++version;
+    switching = failures = 0;
     clearTimeout(this._timer);
-    const tick = async () => {
-      try { await this.refresh(); } catch (e) { console.warn(e); }
-      if (this.state && this.state.running) this._timer = setTimeout(tick, 1000);
-    };
-    this._timer = setTimeout(tick, 700);
+    if (this.state?.id !== snapshot.id) this.selected = { business: null, frame: null, detection: null };
+    this.state = snapshot;
+    this.emit('state');
+    const { id, mode, auto_review } = snapshot;
+    if (mode === 'live' && id && auto_review?.state === 'idle' && !requested.has(id)) {
+      requested.add(id);
+      // Only a GET is retried. A lost POST reply may still have started the worker.
+      this.api('auto-review', { run_id: id }).catch(() => {}).finally(() => {
+        if (!switching && this.state?.id === id) this.poll(150);
+      });
+    }
+    if (active(snapshot)) this.poll(900);
+    return this.state;
+  },
+  async refresh() {
+    if (switching) return this.state;
+    clearTimeout(this._timer);
+    const ticket = ++version;
+    try {
+      const snapshot = await this.api('state');
+      return ticket === version ? this.set(snapshot) : this.state;
+    } catch (e) {
+      if (ticket !== version) return this.state;
+      if (this.state && ++failures <= 3) this.poll(1000 * failures);
+      throw e;
+    }
+  },
+  async start(route, body) {
+    const ticket = switching = ++version;
+    clearTimeout(this._timer);
+    try {
+      const snapshot = await this.api(route, body);
+      if (ticket !== version) return;
+      this.set(snapshot);
+      // Initial POST responses can omit the auto-review field.
+      this.poll(250);
+    } finally {
+      if (switching === ticket) {
+        switching = 0;
+        this.poll();
+      }
+    }
+  },
+  run(lat, lng) { return this.start('run', { lat, lng }); },
+  sample() { return this.start('sample', {}); },
+  poll(delay = 700) {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.refresh().catch(() => {}), delay);
   },
   select(patch) { Object.assign(this.selected, patch); this.emit('select'); },
   // Crash point: the searched coordinate in live mode; in sample mode the first photo that has a position.

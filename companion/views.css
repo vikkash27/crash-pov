@@ -119,3 +119,12 @@ figcaption strong{font-size:17px;letter-spacing:-.025em;font-weight:550}
 #locationMap>a{display:block;font-size:12px;margin:7px 0;color:var(--forest)}
 #localPlot summary{cursor:pointer;font-size:14px;font-weight:550}
 #plotPanel{min-width:0}
+.city-switch{margin:12px 0 14px}
+.city-switch p{font-size:13px;max-width:68ch}
+.city-switch .actions{flex-wrap:wrap;gap:7px;margin-top:9px}
+.city-switch button{font-size:13px;padding-inline:11px}
+#loadMap{background:var(--forest);border-color:var(--forest);color:white}
+#loadMap:hover{background:#104b37}
+#city{margin:12px 0;isolation:isolate;min-width:0}
+#city .maplibregl-ctrl button{min-height:0;padding:0}
+@media print{#city,.city-switch{display:none!important}}

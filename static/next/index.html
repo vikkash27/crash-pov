@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sightline · Atlas</title>
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="/replay/city.css">
+<script defer src="/map-loader.js"></script>
+<script defer src="/replay/city.js"></script>
 </head>
 <body data-view="atlas" data-mode="earth">
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -17,6 +20,7 @@
     <a href="#businesses" data-tab="businesses">Businesses <b id="nBusinesses"></b></a>
   </nav>
   <span class="grow"></span>
+  <a class="btn ghost" id="caseReplay" href="/replay" target="_blank" rel="noopener">3D replay</a>
   <a class="btn ghost" href="/">Classic review</a>
   <a class="btn" id="report" href="/api/report" target="_blank" rel="noopener">Report</a>
 </header>

@@ -56,6 +56,7 @@ function sync() {
   $('nBusinesses').textContent = s ? store.businesses().length : '';
   $('coord').textContent = p ? `${Math.abs(p.lat).toFixed(6)}° ${p.lat >= 0 ? 'N' : 'S'}   ${Math.abs(p.lng).toFixed(6)}° ${p.lng >= 0 ? 'E' : 'W'}` : 'No search yet';
   $('status').textContent = !s ? '' : s.running ? 'Searching…' : s.mode === 'sample' ? 'Sample images' : `${s.counts.frames} photos · ${s.counts.pending} pending`;
+  $('caseReplay').href = s ? '/replay?run=' + encodeURIComponent(s.id) : '/replay';
   $('report').href = s && s.mode !== 'sample' ? '/api/report?run_id=' + encodeURIComponent(s.id) : '/';
   $('report').toggleAttribute('hidden', !s || s.mode === 'sample');
   try { if (p) scene.setTarget(p); scene.setMarkers(markers()); } catch (e) { console.warn(e); }
@@ -70,7 +71,9 @@ const ctx = {
   flyIn() { setMode('flight'); return Promise.resolve(scene.flyIn()).then(() => setMode('street', false)); },
 };
 
+let revision = 0;
 async function route() {
+  const id = ++revision;
   const name = (location.hash.slice(1).split('/')[0]) || 'atlas';
   const key = views[name] ? name : 'atlas';
   document.body.dataset.view = key;
@@ -79,8 +82,10 @@ async function route() {
   const root = $('view'); root.textContent = '';
   try {
     const mod = await load(views[key]);
+    if (id !== revision) return;
     unmount = mod.mount(root, ctx, location.hash.slice(1).split('/').slice(1)) || null;
   } catch (e) {
+    if (id !== revision) return;
     console.error(e);
     root.innerHTML = '<div class="empty"><div><div class="eyebrow">View not built yet</div><p>This part of the new interface is still in progress. The <a href="/" style="text-decoration:underline">classic review</a> has everything.</p></div></div>';
   }
@@ -101,7 +106,9 @@ async function boot() {
   addEventListener('resize', () => { try { scene.resize(); } catch (e) {} });
   store.on(sync);
   addEventListener('hashchange', route);
-  await styles(['atlas', 'sheet', 'businesses', 'viewfinder']);
+  await styles(['atlas', 'sheet', 'businesses', 'viewfinder', 'mapped-atlas', 'verify-panel', 'responsive']);
+  load('./verify-panel.js').then(m => m.installVerification(store)).catch(console.warn);
+  load('./mapped-atlas.js').then(m => m.installMap(store)).catch(console.warn);
   for (let attempt = 0; attempt < 3 && !store.state; attempt++) {
     try { await store.refresh(); } catch (e) { console.warn(e); await sleep(250); }
   }

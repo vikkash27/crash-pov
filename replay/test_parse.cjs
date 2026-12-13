@@ -147,3 +147,38 @@ test('possessive and contracted apostrophe-s cannot supply a south heading', () 
   assert.deepEqual(out.assumed, []);
   assert.equal(out.bDir, 'N');
 });
+
+test('a non-right crossing cannot silently become an inferred right angle', () => {
+  const text = 'I travelled north at 27 mph. A car came from my right at 17 mph ';
+  for (const angle of ['at 45°', 'at a 45-degree angle', 'at 60 degrees', 'diagonally',
+    'at an acute angle', 'at an angle', 'not at a right angle']) {
+    const out = parse(text + angle);
+    assert.ok(out.assumed.includes('bDir'), angle);
+    assert.match(out.warning, /perpendicular/, angle);
+  }
+  assert.equal(parse(text + 'at 45°').bDir, 'W');
+  for (const angle of ['at 90°', 'at a right angle', 'at an angle of 90 degrees']) {
+    assert.deepEqual(parse(text + angle), {
+      aDir: 'N', bDir: 'W', aMph: 27, bMph: 17, assumed: [], warning: ''
+    });
+  }
+  assert.match(parse('I drove south. A car came from N.E.').warning, /perpendicular/);
+});
+
+test('a cardinal position does not reverse a moving vehicle or invent a heading', () => {
+  const text = 'I travelled north at 27 mph. A car was ';
+  for (const location of ['west of me', 'to my west', 'facing west', 'on the west side']) {
+    assert.deepEqual(parse(text + location + ' at 17 mph.').assumed, ['bDir'], location);
+  }
+  for (const travel of ['west of me travelling east', 'coming from the west side']) {
+    const out = parse(text + travel + ' at 17 mph.');
+    assert.equal(out.bDir, 'E');
+    assert.deepEqual(out.assumed, []);
+  }
+});
+
+test('the other car starts a second actor without reassigning the first', () => {
+  assert.deepEqual(parse('A car went east at 20 mph and the other car went north at 25 mph.'),
+    {aDir: 'E', bDir: 'N', aMph: 20, bMph: 25, assumed: [], warning: ''});
+  assert.equal(parse('The other vehicle came from my right at 15 mph. I drove east at 20 mph.').bDir, 'N');
+});

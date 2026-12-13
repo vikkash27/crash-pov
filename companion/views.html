@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <title>Viewpoints · Sightline</title>
 <link rel="stylesheet" href="/views.css">
 <link rel="stylesheet" href="/earth.css">
 <script defer src="/earth.js"></script>
 <script defer src="/map-loader.js"></script>
+<script defer src="/open-city.js"></script>
 <script defer src="/location-map.js"></script>
 <script defer src="/views.js"></script>
 </head>
@@ -50,8 +52,16 @@
     <div class="stage">
       <section id="plotPanel" aria-labelledby="plotHeading">
         <div class="row"><h2 id="plotHeading">Photo positions</h2><span id="count"></span></div>
+        <div class="city-switch" id="mapOptions" hidden>
+          <p id="mapNotice">Maps are optional. Loading a map shares the search location with Google Maps or, if unavailable, OpenStreetMap. Exploring 3D buildings requests the area from OpenFreeMap.</p>
+          <div class="actions">
+            <button id="loadMap" type="button" aria-describedby="mapNotice">Load map</button>
+            <button id="openCity" type="button" aria-describedby="mapNotice">Explore 3D buildings</button>
+          </div>
+        </div>
+        <div id="city" hidden></div>
         <div id="locationMap" aria-label="Search location and photo positions" hidden></div>
-        <details id="localPlot">
+        <details id="localPlot" open>
           <summary>100 m distance plot</summary>
           <div id="plot"></div>
           <div id="legend"><span><i></i>Crash point</span><span><i></i>Photo</span><span><i></i>Selected</span></div>

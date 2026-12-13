@@ -1,0 +1,17 @@
+.replay-city{position:relative;width:100%;height:100%;isolation:isolate;overflow:hidden;background:#17212b;color:#f1f8ff}
+.replay-city .rc-vehicles{position:absolute;inset:0;z-index:1;pointer-events:none;width:100%;height:100%}
+.replay-city .maplibregl-control-container{position:relative;z-index:2;height:100%;pointer-events:none}
+.replay-city .maplibregl-ctrl{pointer-events:auto}
+.replay-city .maplibregl-ctrl-group{border-radius:7px;overflow:hidden;box-shadow:0 2px 10px #0004}
+.replay-city .maplibregl-ctrl-group button{display:block;padding:0;min-height:0;border-radius:0}
+.replay-city .maplibregl-ctrl-bottom-right{max-width:100%}
+.replay-city .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{margin:0;padding:2px 7px;background:#0a131ddd;color:#d4dde5;border-radius:5px 0 0;font:11px/1.4 system-ui,sans-serif}
+.replay-city .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner{display:block}
+.replay-city .maplibregl-ctrl-attrib summary{display:none}
+.replay-city .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a{color:inherit}
+.replay-city .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a:hover{text-decoration:underline}
+@media(max-width:520px){
+  .replay-city .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib{
+    font-size:10px;line-height:1.2;padding:2px 5px;text-align:right
+  }
+}

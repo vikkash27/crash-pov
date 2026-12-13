@@ -15,11 +15,23 @@
     <div class="split"><h2 id="checksTitle">Evidence checks</h2><button class="plain" id="closeChecks">Close</button></div>
     <p id="checkHead" role="status"></p>
     <div id="totalsCheck"></div>
+    <section id="outerCheck" aria-labelledby="outerTitle">
+      <h3 id="outerTitle">Across the corner · 100–150 m</h3>
+      <p id="outerDescription">For a building visible beyond the search area, send the crash point to the US National Address Database. The main search stays at 100 m.</p>
+      <button id="outerAddresses" type="button" class="plain" aria-describedby="outerDescription">Find addresses just beyond 100 m</button>
+      <p id="outerStatus" role="status"></p>
+      <div id="outerMatches" hidden>
+        <p>Review candidates only. Match the building in the photo and verify the postal city and ZIP before using an address.</p>
+        <label>Street number or name<input id="outerFilter" type="search" autocomplete="off" placeholder="Filter addresses"></label>
+        <p id="outerCount" role="status"></p>
+        <ul id="outerList" aria-label="Extended address candidates"></ul>
+      </div>
+    </section>
     <div id="bizCheck"></div>
     <h3>Pending camera proposals</h3>
     <p id="checkNote"></p>
     <div id="proposals"></div>
-    <div id="opinion"><h3>Optional second opinion</h3>
+    <div id="opinion"><h3>Optional GPT-6.3 Astra check</h3>
     <p>Only select public fixture crops with no people, plates or private details. OpenAI receives the selected image pixels. Each check may incur a charge. No location, notes or full photo are sent.</p>
     <button id="compareAI" class="dark" disabled>Choose crops above</button></div>
     <p id="checkFeedback" role="status"></p>
@@ -37,6 +49,17 @@
     #checks .record input{width:16px;height:16px;margin:0;accent-color:var(--green)}
     #checks #totalsCheck{padding:10px 14px;border-radius:6px;background:#f0f1ea;font-size:14px}
     #checks #totalsCheck p{margin:5px 0}
+    #checks #outerCheck{margin-top:16px;padding:0 0 14px;border-block:1px solid var(--line)}
+    #checks #outerCheck h3{margin-top:14px}
+    #checks #outerCheck p{font-size:13px;margin:7px 0 10px}
+    #checks #outerAddresses{height:auto;min-height:38px;white-space:normal;max-width:100%;padding:7px 10px}
+    #checks #outerStatus:empty{display:none}
+    #checks #outerFilter{min-width:0}
+    #checks #outerList{list-style:none;margin:0;padding:0;max-height:min(34dvh,310px);overflow:auto}
+    #checks #outerList li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    #checks #outerList span{font-size:14px;font-weight:500;user-select:text}
+    #checks #outerList small{font-size:12px;color:#50574e;grid-column:1}
+    #checks #outerList button{grid-row:1/3;grid-column:2;font-size:13px;padding:0 9px}
     #checks #opinion{border-top:1px solid var(--line)}
     #checks #checkFeedback:not(:empty){color:var(--rust)}
     @media(max-width:510px){#checks .record{grid-template-columns:85px 1fr;gap:7px}#checks .record canvas{width:82px}
@@ -57,6 +80,96 @@
     node.append(el);
     return el;
   }
+  // A separate, opt-in search. Never write these candidates into the case or
+  // the main address suggestions. Keep the filter stable across status polls.
+  const outerButton=item('outerAddresses');
+  let outerRun='', outerRows=[], outerRequest=0;
+  function resetOuter(id) {
+    outerRequest++;
+    outerRun=id;
+    outerRows=[];
+    outerButton.disabled=false;
+    item('outerFilter').value='';
+    item('outerMatches').hidden=true;
+    item('outerStatus').textContent='';
+    item('outerList').replaceChildren();
+  }
+  function sourceLink(parent,row) {
+    const title=row.source || 'Address source';
+    let url;
+    try {url=new URL(row.source_url);} catch {}
+    if (!url || url.protocol!=='https:' || url.username || url.password) {
+      parent.append(title);
+      return;
+    }
+    const a=line(parent,title+' ↗','a');
+    a.href=url.href;
+    a.rel='noopener noreferrer';
+    a.target='_blank';
+  }
+  function renderOuter() {
+    const words=item('outerFilter').value.trim().toLowerCase().split(/\s+/);
+    const matches=outerRows.filter(row=>{
+      const street=row.address.split(',')[0].toLowerCase();
+      return words.every(w=>street.includes(w));
+    });
+    item('outerCount').textContent=matches.length+' of '+outerRows.length+' candidates · distances rounded';
+    const list=item('outerList');
+    list.replaceChildren();
+    list.scrollTop=0;
+    for(const row of matches){
+      const li=line(list,'','li');
+      const address=line(li,row.address,'span');
+      const info=line(li,Math.round(row.distance)+' m · ','small');
+      sourceLink(info,row);
+      if(row.city_source)info.append(' · Municipality used for city. Verify postal city.');
+      const copy=line(li,'Copy','button');
+      copy.type='button';
+      copy.className='plain';
+      copy.setAttribute('aria-label','Copy '+row.address);
+      copy.onclick=async()=>{
+        if(!panel.open || opened!==outerRun || state?.id!==outerRun)return;
+        try {
+          await navigator.clipboard.writeText(row.address);
+          copy.textContent='Copied';
+          setTimeout(()=>{copy.textContent='Copy';},1700);
+        } catch {
+          if(!address.isConnected || !panel.open)return;
+          const selection=window.getSelection(), range=document.createRange();
+          range.selectNodeContents(address);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          item('outerCount').textContent='Address selected. Copy it manually.';
+        }
+      };
+    }
+  }
+  item('outerFilter').oninput=renderOuter;
+  outerButton.onclick=async()=>{
+    const id=opened;
+    if(!panel.open || !id || !isLive() || id!==state?.id || id!==outerRun || outerButton.disabled)return;
+    const request=++outerRequest;
+    const valid=()=>request===outerRequest && id===opened && id===state?.id && panel.open;
+    outerButton.disabled=true;
+    item('outerMatches').hidden=true;
+    item('outerStatus').textContent='Looking up public addresses beyond 100 m…';
+    try {
+      const result=await api('outer-addresses',{run_id:id});
+      if(!valid())return;
+      if(result.id!==id || !Array.isArray(result.rows))throw Error();
+      outerRows=result.rows.filter(row=>typeof row?.address==='string' && row.address.trim() &&
+        Number.isFinite(row.distance) && row.distance>100 && row.distance<=150);
+      item('outerStatus').textContent=(result.partial?'Partial lookup. ':'')+
+        (outerRows.length?'Extended results are separate from the main list.':'No additional address records returned.');
+      item('outerMatches').hidden=!outerRows.length;
+      renderOuter();
+    } catch {
+      if(valid())item('outerStatus').textContent='Extended address lookup unavailable. Try again or verify the address independently.';
+    } finally {
+      if(request===outerRequest)outerButton.disabled=false;
+    }
+  };
+  panel.addEventListener('close',()=>{if(!panel.open)resetOuter('');});
   function refresh() {
     toggle.hidden = !state || !isLive();
     if (panel.open && state?.id!==opened) panel.close();
@@ -64,7 +177,7 @@
   new MutationObserver(refresh).observe(document.getElementById('progress'),{childList:true});
   refresh();
   item('closeChecks').onclick=()=>panel.close();
-  const selected = () => [...panel.querySelectorAll('input:checked')];
+  const selected = () => [...panel.querySelectorAll('#proposals input:checked')];
   function label() {
     const n = selected().length;
     action.disabled = pending || !n;
@@ -73,6 +186,7 @@
   async function show() {
     const turn = ++epoch;
     opened = state.id;
+    if(outerRun!==opened)resetOuter(opened);
     item('checkHead').textContent='Checking the current case…';
     for (const id of ['totalsCheck','proposals','checkNote','checkFeedback','bizCheck'])item(id).replaceChildren();
     item('opinion').hidden=true;
@@ -96,6 +210,9 @@
     line(totals, s.stages.businesses==='failed' ? 'Business search unavailable.' :
       s.messages.some(m=>m.startsWith('Contact lookup is disabled'))?'Business lookup disabled.':
       complete+' of '+c.businesses+' business listings have all fields'+(s.businesses_partial?' · partial search':'')+'.');
+    const county=checks.county;
+    if(county?.status==='ok')line(totals,county.matched+' of '+county.checked+' postal candidates agree with recognised or certified county records. '+county.undocumented+' have matching text only. '+county.conflicts+' conflicts.');
+    if(county?.status==='unavailable')line(totals,'County records unavailable. Address candidates remain unverified.');
     const audit=checks.business;
     if (audit?.total) {
       line(totals,audit.complete+' pass format checks · '+audit.needs_review.length+
@@ -124,6 +241,13 @@
       return;
     }
     const all=s.frames.flatMap((f,i)=>f.detections.map((d,j)=>({f,i,d,j}))).filter(({d})=>d.status==='pending');
+    const rank = mark => {
+      const ai=checks.opinions[mark.id]?.verdict;
+      const local=checks.grounding?.[mark.id]?.verdict;
+      if(local==='conflict'||ai==='other_fixture')return 2;
+      return local==='supported'||ai==='camera_like'?0:1;
+    };
+    all.sort((a,b)=>rank(a.d)-rank(b.d));
     item('checkNote').textContent=all.length?'Crops show the original proposal area. Inspect opens the full photo.':'No undecided proposals. Check photos for missed objects.';
     const ready=checks.available && checks.remaining>0;
     item('opinion').hidden=!ready || !checks.eligible.length;
@@ -138,7 +262,11 @@
       line(info,'Photo '+(i+1)+' · Mark '+(j+1),'strong');
       line(info,(f.date || 'Undated')+' · '+f.source);
       line(info,d.model==='Manual'?'Manually marked':d.model.includes('second look')?'Detail pass':'Initial detector');
-      if (checks.numbers[f.id]?.length) line(info,'Possible number match · '+checks.numbers[f.id][0]+' · verify on the same building.');
+      const hint=checks.drafts?.[f.id], local=checks.grounding?.[d.id];
+      if(local)line(info,local.reason,'strong');
+      if(hint?.address)sourceLink(info,{source:hint.address,source_url:hint.source_url});
+      if(hint)line(info,hint.reason);
+      if(hint?.property_status)line(info, 'West Kite · '+({street_match:'Unique street match. Verify unit and ZIP.',no_exact_match:'No unique exact property match.'}[hint.property_status]||'Check unavailable.'));
       if (checks.opinions[d.id]) line(info, opinion(checks.opinions[d.id]));
       const go=line(row,'Inspect','button');
       go.className='plain';
@@ -183,7 +311,7 @@
     const turn=epoch, id=opened, batch=selected();
     if (pending || !batch.length || id!==state?.id || !panel.open) return;
     pending=true;label();
-    panel.querySelectorAll('input').forEach(el=>el.disabled=true);
+    panel.querySelectorAll('#proposals input').forEach(el=>el.disabled=true);
     const results=await Promise.allSettled(batch.map(el=>api('visual-check',{
       run_id:id,frame_id:el.dataset.fid,detection_id:el.dataset.mid,consent:true
     })));

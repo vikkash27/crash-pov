@@ -1,0 +1,51 @@
+.atlas .a-note:has(.ma-launch){display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;color:var(--muted)}
+.ma-launch{display:inline-flex;align-items:center;gap:12px;padding:5px 5px 5px 12px;background:var(--panel);border:1px solid var(--line-2);border-radius:var(--r-m);pointer-events:auto}
+.ma-launch .btn{height:31px;white-space:nowrap;color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.ma-launch .btn:hover{border-color:var(--accent)}
+#view > .atlas.ma-replaced{display:none}
+#view > .ma-panel{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:auto minmax(0,1fr);background:var(--panel);color:var(--text)}
+.ma-toolbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.ma-toolbar h2{font:600 17px var(--font);letter-spacing:-.02em;margin:0 auto 0 0}
+.ma-toolbar .btn{height:34px}
+.ma-toolbar .ma-close{color:var(--accent)}
+.ma-root{min-width:0;min-height:0;overflow:hidden;background:#17212b}
+.ma-error{padding:20px;display:grid;place-items:center;height:100%;color:var(--text);text-align:center}
+.ma-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--panel)}
+.ma-intro{padding:16px;color:var(--muted);font-size:13px}
+.ma-intro p{margin:0}
+.ma-intro p+p{margin-top:8px}
+.ma-intro .ma-count{color:var(--accent)}
+.ma-diamond{color:var(--text)}
+.ma-photos{overflow:auto;min-height:0;overscroll-behavior:contain}
+.ma-row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.ma-row button{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:10px 14px}
+.ma-row button span{min-width:0}
+.ma-row strong,.ma-row small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ma-row strong{font-size:13px;font-weight:500}
+.ma-row small{color:var(--muted);margin-top:2px}
+.ma-row a{font-size:12px;padding:14px;color:var(--accent)}
+.ma-row a:hover{text-decoration:underline}
+.ma-row :focus-visible{outline-offset:-2px}
+.ma-row:hover,.ma-place:focus-within{background:var(--panel-3)}
+.ma-row b,.ma-root .ma-pin{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;color:var(--accent);border:1px solid var(--accent);font:600 12px var(--mono);background:var(--panel);padding:0}
+.ma-root .ma-pin{z-index:1;box-shadow:0 2px 7px #0008}
+.ma-root .ma-pin:is(:hover,:focus),.ma-place:focus-within b{background:var(--accent);color:var(--accent-ink)}
+.ma-root .ma-pin:is(:hover,:focus){z-index:2}
+@media(max-width:900px){
+  .atlas .a-note:has(.ma-launch){order:-1;justify-content:flex-start;text-align:left;margin:0;flex:none;gap:5px}
+  .ma-launch{width:100%;justify-content:space-between}
+  .ma-launch .btn{height:40px}
+  #view > .ma-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) min(31%,196px)}
+  .ma-toolbar{padding:8px}
+  .ma-toolbar .btn{padding:0 9px;min-height:36px}
+  .ma-toolbar h2{font-size:15px}
+  .ma-side{border-left:0;border-top:1px solid var(--line);overflow:auto;display:block}
+  .ma-intro{padding:10px 14px;font-size:12px}
+  .ma-intro p+p{margin-top:4px}
+  .ma-photos{overflow:visible}
+}
+@media(max-height:440px) and (orientation:landscape){
+  #view > .ma-panel{grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto minmax(0,1fr)}
+  .ma-side{display:block;overflow:auto}
+  .ma-photos{overflow:visible}
+}

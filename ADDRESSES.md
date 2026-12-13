@@ -2,6 +2,8 @@
 
 `addresses.lookup(lat, lng)` returns complete address candidates within 100 metres of the crash, nearest first. The coordinates identify public address points. The distance is measured from the crash site in metres.
 
+`addresses.lookup_extended(lat, lng)` is a separate US DOT NAD search for **address hints only**. Use it when an identifiable building in the photo may have an address point just outside the usual circle. It returns only points more than 100 m and at most 150 m away, using the unrounded distance from the input coordinate. It has the same list and `.partial` contract, with no fallback providers. Keep these hints separate from 100 m counts. The photo and business searches retain their original radius. Confirm the building and postal city independently before using an extended hint.
+
 **Check `rows.partial` even when the list is empty.** The result is a list subclass. The flag stays true if a source fails, even when a fallback returns rows. It also flags a known ArcGIS truncation or a possible cutoff at DataSF’s 1,000-row or Photon’s 50-row limit, before filtering and deduplication. A successful DataSF retry recovers the same search area. A normal empty response alone leaves the flag false. Neither state guarantees exhaustive coverage. The engine exposes the flag separately as `addresses_partial` because the JSON array contains only address records.
 
 **A reviewer must identify the building.** Compare a readable door number or branch-specific storefront against the linked source and the wider photo. Check the postal city, ZIP and any required unit independently. Keep ambiguous premises in review. A record marked `complete` contains number, street, city, state and a formatted ZIP. Deliverability and camera ownership remain unverified.

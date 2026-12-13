@@ -3,11 +3,11 @@
 import { esc, el, metres, score, crop, statusPill } from './ui.js';
 
 const EXAMPLES = [
-  [30.2496, -97.7494, 'Austin TX'],
-  [33.5093, -112.0475, 'Phoenix AZ'],
-  [33.7815, -84.3836, 'Atlanta GA'],
-  [29.7966, -95.3985, 'Houston TX'],
-  [40.0384, -83.0153, 'Columbus OH'],
+  [40.74847, -73.98455, 'Manhattan NY'],
+  [34.062064, -118.304189, 'Los Angeles CA'],
+  [40.758, -73.9855, 'Times Square NY'],
+  [40.67692, -73.97833, 'Brooklyn NY'],
+  [37.77625, -122.4328, 'San Francisco CA'],
 ];
 const STAGES = [['imagery', 'Street imagery'], ['detection', 'Camera detection'], ['addresses', 'Addresses'], ['businesses', 'Businesses']];
 const CAM = '<svg class="a-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4.5" width="9" height="7" rx="1.5"/><path d="M10.5 7.2l4-2v5.6l-4-2"/></svg>';

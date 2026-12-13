@@ -1,6 +1,7 @@
-"""One bounded, local detail pass after a live search. Proposals stay pending."""
+"""One bounded detail pass and optional public address checks per live search."""
 
 import os
+from urllib.parse import unquote
 
 from imagery import _distance
 
@@ -74,6 +75,90 @@ def _select(case, scan):
     return [frame["id"] for frame in selected]
 
 
+def _current(case):
+    return case.mode == "live" and not case.cancel.is_set() and case.engine.active is case
+
+
+def _county(case):
+    import county_check
+
+    with case.lock:
+        if (not _current(case) or not case.addr or getattr(case, "_county_check", None)
+                or not county_check._supported(case.lat, case.lng)):
+            return
+        records = case.addr
+    result = county_check.lookup(case.lat, case.lng, records)
+    with case.lock:
+        if _current(case) and records is case.addr:
+            case._county_check = result
+
+
+def _eligible(case, fid):
+    """Under case.lock, reuse the public proposal gate without sending any pixels."""
+    import report
+    from visual_check import _proposal
+
+    frame = case.frames[fid]
+    if report._RESTRICTED.search(unquote(frame.get("credit", ""))):
+        return False
+    for mark in frame["detections"]:
+        try:
+            _, (x, y, right, bottom) = _proposal(case, fid, mark["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if 0 <= x < right <= frame["width"] and 0 <= y < bottom <= frame["height"]:
+            return True
+    return False
+
+
+def _draft_checks(case):
+    import draft_address
+
+    with case.lock:
+        if not _current(case) or not case.addr:
+            return
+        frames = list(case.frames)
+    attempted = set()
+    for fid in frames:
+        try:
+            with case.lock:
+                if not _current(case) or len(attempted) >= 3:
+                    return
+                if not _eligible(case, fid):
+                    continue
+                address = draft_address.for_frame(case, fid)["address"]
+                if (not address or address in attempted or address in case.property_checks
+                        or not any(row.get("address") == address for row in case.addr)):
+                    continue
+                attempted.add(address)
+            # Never hold the case lock over a provider request. verify_property
+            # rechecks cancellation and public membership, then caches successes.
+            case.verify_property(address)
+        except Exception:
+            # Count failed attempts against the limit and continue with other views.
+            continue
+
+
+def _finish_checks(case):
+    with case.lock:
+        if not _current(case) or getattr(case, "_auto_checks_started", False):
+            return
+        case._auto_checks_started = True
+    try:
+        import grounding
+        grounding.run(case)
+    except Exception:
+        pass  # Optional local inference may be absent.
+    for flag, check in (("SIGHTLINE_COUNTY_CHECK", _county),
+                        ("SIGHTLINE_DRAFT_CHECK", _draft_checks)):
+        if _current(case) and os.getenv(flag) != "0":
+            try:
+                check(case)
+            except Exception:
+                # Provider availability is independent of detail-scan progress.
+                continue
+
+
 def _worker(case):
     progress = case._auto_review
     # Mirror Case.snapshot's running flag without copying the full review state.
@@ -118,5 +203,6 @@ def _worker(case):
             with case.lock:
                 progress["checked"] += 1
                 progress["added"] += result["added"]
+    _finish_checks(case)
     with case.lock:
         progress["state"] = "partial" if case.cancel.is_set() or progress["errors"] else "complete"

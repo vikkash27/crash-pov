@@ -92,7 +92,7 @@ def _address_key(label):
     return stem + space + replacements.get(suffix, suffix) + comma + city
 
 
-def _candidate(origin, lat, lng, parts, source, source_url):
+def _candidate(origin, lat, lng, parts, source, source_url, *, radius=100):
     try:
         point = _point(lat, lng)
     except ValueError:
@@ -100,7 +100,7 @@ def _candidate(origin, lat, lng, parts, source, source_url):
     distance = math.hypot(*_offset(origin, point))
     number, street, city, state, zipcode = map(_clean, parts)
     state = _STATES.get(state.title(), state.upper())
-    if (distance > 100 or not re.fullmatch(r'(?=.*[0-9])[A-Za-z0-9 /.-]+', number)
+    if (distance > radius or not re.fullmatch(r'(?=.*[0-9])[A-Za-z0-9 /.-]+', number)
             or not any(c.isalpha() for c in street) or not any(c.isalpha() for c in city)
             or state not in _STATES.values()
             or not re.fullmatch(r'(?!00000)[0-9]{5}(-[0-9]{4})?', zipcode)
@@ -131,7 +131,7 @@ def _municipality_hint(record):
     return ''
 
 
-def _arcgis(origin, url):
+def _arcgis(origin, url, *, radius=100):
     lat, lng = origin
     if url == _NAD:
         source = 'US DOT National Address Database'
@@ -141,7 +141,7 @@ def _arcgis(origin, url):
         source = 'LA County CAMS'
         fields = 'OBJECTID,NumPrefix,NumberSuffix,FullName,PostComm1,ZipCode'
     params = dict(geometry=f'{lng},{lat}', geometryType='esriGeometryPoint',
-                  inSR=4326, outSR=4326, distance=100, units='esriSRUnit_Meter',
+                  inSR=4326, outSR=4326, distance=radius, units='esriSRUnit_Meter',
                   spatialRel='esriSpatialRelIntersects', returnGeometry='true', f='json',
                   outFields=fields, orderByFields='OBJECTID ASC', resultRecordCount=1000)
     for page in range(3):
@@ -170,7 +170,7 @@ def _arcgis(origin, url):
             if _clean(a.get('OBJECTID')).isdigit():
                 link = url + '?' + urlencode(dict(objectIds=a['OBJECTID'], outFields=fields,
                                                    outSR=4326, returnGeometry='true', f='pjson'))
-            row = _candidate(origin, g.get('y'), g.get('x'), parts, source, link)
+            row = _candidate(origin, g.get('y'), g.get('x'), parts, source, link, radius=radius)
             if row and municipality:
                 row.update(postal_city_original=_clean(a['Post_City']), city_source='NAD Inc_Muni')
             yield row
@@ -251,12 +251,22 @@ def lookup(lat, lng):
     if 32.7 <= lat <= 34.85 and -119 <= lng <= -117.63:
         providers.append(_arcgis(origin, _LA))
     providers.append(_photon(origin))
+    return _collect(providers)
+
+
+def lookup_extended(lat, lng):
+    """Separate NAD review hints only, strictly over 100 m and at most 150 m."""
+    origin = _point(lat, lng)
+    return _collect([_arcgis(origin, _NAD, radius=150)], beyond=100)
+
+
+def _collect(providers, *, beyond=None):
     partial = False
     for provider in providers:
         found = {}
         try:
             for row in provider:
-                if row:
+                if row and (beyond is None or row['distance'] > beyond):
                     key = _address_key(row['address'])
                     if key not in found or row['distance'] < found[key]['distance']:
                         found[key] = row

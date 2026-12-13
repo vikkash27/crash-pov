@@ -78,8 +78,11 @@ def check(lat, lng):
     if status == 'REQUEST_DENIED':
         return _result('denied')
     pano = data.get('pano_id')
-    if (status != 'OK' or not isinstance(pano, str)
-            or not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', pano) or key in pano):
+    # Outdoor metadata can end an otherwise URL-safe ID with a literal period.
+    # Preserve it verbatim. It is part of the ID, not sentence punctuation.
+    # Mirror this bounded subset in companion/orientation.js.
+    if (status != 'OK' or not isinstance(pano, str) or len(pano) > 256
+            or not re.fullmatch(r'[A-Za-z0-9_-]+\.?', pano) or key in pano):
         return _result('unavailable')
     month = data.get('date')
     if not isinstance(month, str) or not re.fullmatch(r'[1-9][0-9]{3}-(?:0[1-9]|1[0-2])', month):

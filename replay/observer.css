@@ -1,0 +1,34 @@
+.observer{margin-top:12px;padding:14px 18px;border:1px solid #d9dbd2;border-radius:10px;background:#fffefa;color:#191b19;container-type:inline-size}
+.observer p{font-size:13px;line-height:1.4}
+.ob-actions,.ob-legend,.ob-legend span{display:flex;align-items:center;gap:12px}
+.ob-actions .ob-message{color:#30342f}
+.observer .ob-pick{flex:none;font-weight:550;border-color:#ff692f;min-height:36px}
+.observer .ob-pick:hover,.observer .ob-pick[aria-pressed=true]{background:#ff692f}
+.observer .ob-pick:disabled{background:none;border-color:#d9dbd2}
+.observer .ob-note{margin-top:9px;font-size:12px;color:#60645e}
+.ob-row{display:grid;grid-template-columns:24px 116px minmax(0,1fr) 166px 32px;align-items:center;gap:10px;font-size:13px;margin-top:10px}
+.ob-score{font-weight:550}
+.ob-number,.ob-pin{display:grid;place-items:center;border-radius:50%;width:24px;height:24px;background:#191b19;color:#fffefa;font:600 13px/1 system-ui,sans-serif}
+.ob-pin{background:#ff692f;color:#191b19;border:2px solid #fffefa;box-shadow:0 1px 5px #0008;pointer-events:none;z-index:2}
+.ob-crosshair{cursor:crosshair!important}
+.ob-strip{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:2px}
+.ob-strip i{height:14px;border-radius:2px}
+.ob-both{background:#166348}
+.ob-one{background:repeating-linear-gradient(135deg,#e1b050 0 3px,#ffde98 3px 5px)}
+.ob-blocked{background:#41433e}
+.ob-unknown{background:#e5e6e0;border:1px dashed #91958d}
+.ob-now{outline:2px solid #ff692f;outline-offset:1px}
+.ob-current{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.observer .ob-remove{padding:0;min-height:32px;font-size:20px;border-color:#d9dbd2}
+.ob-legend{margin-top:10px;flex-wrap:wrap;gap:4px 14px;color:#61665e;font-size:12px}
+.ob-legend span{gap:5px}
+.ob-legend i{width:11px;height:11px;border-radius:2px}
+@container (max-width:690px){
+ .ob-row{grid-template-columns:24px minmax(0,1fr) 36px;gap:6px 9px;border-top:1px solid #d9dbd2;padding-top:9px}
+ .ob-strip{grid-column:1/-1;grid-row:3}
+ .ob-current{grid-column:2;grid-row:2;text-align:left}
+ .ob-number,.ob-remove{grid-row:1/3}
+ .ob-remove{grid-column:3;height:100%}
+ .ob-actions{flex-wrap:wrap;gap:6px}
+}
+@media(max-width:520px){.observer{padding:12px}.observer .ob-pick{min-height:42px}}

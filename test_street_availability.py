@@ -47,6 +47,27 @@ class StreetAvailabilityTests(unittest.TestCase):
         self.assertEqual(street.check(0, 0), dict(status='disabled', date='', url=''))
         self.get.assert_not_called()
 
+    def test_trailing_period_stays_in_one_opaque_panorama_query_value(self):
+        # A synthetic 35-character token followed by a period matches the observed format.
+        for pano in ['A_b-123' * 5 + '.', 'x' * 255 + '.', 'x' * 256]:
+            with self.subTest(length=len(pano)):
+                self.response.json.return_value['pano_id'] = pano
+                result = street.check(0, 0)
+                self.assertEqual(result['status'], 'available')
+                url = urlsplit(result['url'])
+                self.assertEqual((url.scheme, url.netloc, url.path),
+                                 ('https', 'www.google.com', '/maps/@'))
+                self.assertEqual(parse_qs(url.query), dict(api=['1'], map_action=['pano'],
+                                                          viewpoint=['0.0000000,0.0000000'],
+                                                          pano=[pano]))
+
+    def test_panorama_id_rejects_extra_punctuation_and_delimiters(self):
+        for pano in ['.', '..', '.abc', 'abc..', 'abc..def', 'abc./def', 'abc.\\def',
+                     'abc.def?ghi', 'abc.def&key=other', 'abc.def#ghi', 'abc.%2Fdef',
+                     'abc. def', 'abc.é', 'abc.\n', 'x-synthetic-key.', 'x' * 256 + '.']:
+            self.response.json.return_value['pano_id'] = pano
+            self.assertEqual(street.check(0, 0), dict(status='unavailable', date='', url=''))
+
     def test_local_streetview_before_fallback(self):
         os.environ.clear()
         os.environ['GOOGLE_PLACES_API_KEY'] = 'mock-fallback'

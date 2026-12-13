@@ -29,10 +29,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
-        viewer = urlsplit(self.path).path in ("/immersive", "/views")
+        viewer = urlsplit(self.path).path in ("/immersive", "/views", "/replay")
         self.send_header("Referrer-Policy", "strict-origin" if viewer else "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", immersive.CSP if viewer else "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
+        self.send_header("Content-Security-Policy", immersive.ATLAS_CSP if urlsplit(self.path).path == "/static/next/index.html" else immersive.CSP if viewer else "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(content)

@@ -52,6 +52,35 @@ def _candidates(hits, width, height):
     return sorted(records, key=lambda item: -item["score"])
 
 
+def _rediscover(case, frame_id, image):
+    """Optional second detector for empty views after a real OWLv2 scan."""
+    with case.lock:
+        frame = _frame(case, frame_id)
+        if (frame["detections"] or not frame.get("analysed")
+                or case.engine.model != "owl" or not case.engine.info["ready"]
+                or case.engine.detector is not detail_detector.owl):
+            return []
+    try:
+        import rediscover
+
+        if not rediscover.status()["ready"]:
+            return []
+    except Exception as exc:
+        LOG.warning("Optional rediscovery unavailable (%s)", type(exc).__name__)
+        return []
+    # A decision or cancellation can arrive while the optional model loads.
+    with case.lock:
+        existing = list(_frame(case, frame_id)["detections"])
+    if existing:
+        return []
+    try:
+        return _candidates(rediscover.fallback(image, existing), *image.size)
+    except Exception as exc:
+        # Do not lose the completed detail scan or OCR if the extra model fails.
+        LOG.warning("Optional rediscovery failed (%s)", type(exc).__name__)
+        return []
+
+
 def _scan(case, frame_id, data, size):
     # Never hold case.lock during decoding, model loading/inference or OCR.
     with case.engine.detect_lock:
@@ -68,6 +97,9 @@ def _scan(case, frame_id, data, size):
         except Exception as exc:  # noqa: BLE001 - ONNX providers expose different exception types.
             LOG.warning("Second look unavailable (%s)", type(exc).__name__)
             raise ValueError("Detail scan unavailable. Check this photo manually or retry.") from None
+        from_fallback = not records
+        if from_fallback:
+            records = _rediscover(case, frame_id, image)
 
     with case.lock:
         _frame(case, frame_id)
@@ -80,7 +112,7 @@ def _scan(case, frame_id, data, size):
         LOG.warning("Optional building number hints unavailable (%s)", type(exc).__name__)
         # Address hints are optional and never determine the proposal or decision.
         hints = []
-    return records, hints
+    return records, hints, from_fallback
 
 
 def run(case, frame_id):
@@ -101,7 +133,7 @@ def run(case, frame_id):
             data = case.images[frame_id]
             size = (frame["width"], frame["height"])
 
-        records, hints = _scan(case, frame_id, data, size)
+        records, hints, from_fallback = _scan(case, frame_id, data, size)
 
         # Engine.start switches active cases under engine.lock. Compare against
         # current decisions, including rejections and manual boxes drawn mid-scan.
@@ -109,6 +141,9 @@ def run(case, frame_id):
             if _frame(case, frame_id) is not frame or case.images[frame_id] is not data:
                 raise ValueError("The selected photo changed. Refresh your search.")
             existing = frame["detections"]
+            # Even a non-overlapping manual mark ends fallback eligibility.
+            if from_fallback and existing:
+                records = []
             added = 0
             for proposal in records:
                 if len(existing) >= 60:

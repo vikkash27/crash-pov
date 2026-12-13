@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   let active;
+  const approved=origin=>window.isLocationMapApproved?.(origin)===true;
+  const current=s=>active===s && !s.failed && approved(s.origin) && s.root.contains(s.surface);
   const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
   const node=(tag,cls,text='')=>{
     const el=document.createElement(tag);
@@ -44,8 +46,15 @@
       });
     });
   }
+  function release(s){
+    for(const pin of s.pins)pin.map=null;
+    s.pins=[];
+    s.earth.replaceChildren();
+  }
   function fallback(s){
-    if(active!==s||!s.root.contains(s.surface))return;
+    // A delayed auth failure may arrive after a search or location change.
+    if(!current(s))return;
+    release(s);
     s.failed=true;if(s.plot && s.frames.length)s.plot.hidden=false;
     if(typeof window.osmFallback==='function')window.osmFallback(s.point);
     else {
@@ -53,14 +62,18 @@
       if(s.plot)s.plot.open=true;
     }
   }
+  window.addEventListener('locationmapauthfailure',()=>{
+    if(active)fallback(active);
+  });
   async function open(s){
     try{
+      if(!current(s))return;
       await window.loadGoogleViewer();
-      if(active!==s||!s.root.contains(s.surface))return;
+      if(!current(s))return;
       const [{Map:GoogleMap},{AdvancedMarkerElement}]=await Promise.all([
         window.google.maps.importLibrary('maps'),window.google.maps.importLibrary('marker')
       ]);
-      if(active!==s||!s.root.contains(s.surface))return;
+      if(!current(s))return;
       s.Marker=AdvancedMarkerElement;
       s.map=new GoogleMap(s.surface,{center:s.point,zoom:19,mapTypeId:'hybrid',
         mapId:'DEMO_MAP_ID',mapTypeControl:false,streetViewControl:false,zoomControl:true,
@@ -76,22 +89,23 @@
     if(!root)return;
     const plot=document.getElementById('localPlot');
     const id=valid(point)?point.lat+','+point.lng:'';
+    if(id&&!approved(point))return;
     if(active&&active.id===id&&active.root===root){
       if(active.failed||!root.contains(active.surface))return;
       Object.assign(active,{frames,selected:selectedId,select:selectCallback});
       pins(active);
       return active.pending;
     }
-    if(active)for(const marker of active.pins)marker.map=null;
+    if(active)release(active);
     active=null;
     if(!id){root.replaceChildren();root.hidden=true;return}
-    const s=active={root,id,plot,point:{lat:point.lat,lng:point.lng},frames,selected:selectedId,select:selectCallback,pins:[],buttons:[]};
+    const s=active={root,id,plot,origin:point,point:{lat:point.lat,lng:point.lng},frames,selected:selectedId,select:selectCallback,pins:[],buttons:[]};
     const bar=node('div','lm-tools');
     s.surface=node('div','lm-surface');
     s.earth=node('div','');s.earth.id='earth3d';s.earth.hidden=true;
     s.note=node('p','lm-note','Loading Google Maps…');s.note.setAttribute('role','status');
     s.display=async label=>{
-      if(s!==active)return;
+      if(!current(s))return;
       s.mode=label;
       const three=label==='3D';
       s.surface.hidden=three;

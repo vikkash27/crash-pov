@@ -17,7 +17,8 @@ from engine import Case, Engine
 
 class AutoReviewTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, SIGHTLINE_AUTO_REVIEW="1"))
+        self.enterContext(patch.dict(os.environ, SIGHTLINE_AUTO_REVIEW="1",
+                                     SIGHTLINE_COUNTY_CHECK="1", SIGHTLINE_DRAFT_CHECK="1"))
         self.engine = Engine(model="manual", contacts=False)
         self.case = self.engine.active = Case(self.engine, "live", 0, 0)
         self.ready = self.enterContext(patch("detail_detector.status", return_value={"ready": True}))
@@ -25,6 +26,10 @@ class AutoReviewTests(unittest.TestCase):
         self.enterContext(patch("frontage.match", return_value=[]))
         self.verify = self.enterContext(patch("westkite.check"))
         self.addCleanup(self.verify.assert_not_called)
+        self.ground = self.enterContext(patch("grounding.run"))
+        self.county = self.enterContext(patch("county_check.lookup", return_value={"status": "ok"}))
+        http = self.enterContext(patch("requests.sessions.Session.request"))
+        self.addCleanup(http.assert_not_called)
 
     def photo(self, width=1280, **updates):
         n = len(self.case.frames)
@@ -52,6 +57,114 @@ class AutoReviewTests(unittest.TestCase):
         with patch.object(self.case, "spawn", side_effect=lambda fn, *args: fn(*args)):
             auto_review.start(self.case)
         return auto_review.status(self.case)
+
+    def proposal(self, number, **updates):
+        n = len(self.case.frames)
+        fid = self.photo(800, source_url=f"https://kartaview.org/details/1/{n}/track-info",
+                         credit="Synthetic")
+        mark = dict(id=f"p{n}", model="OWLv2", status="pending", score=.5,
+                    address="", proof="", box=[25, 25, 50, 50])
+        mark.update(updates)
+        self.case.frames[fid]["detections"].append(mark)
+        address = f"{number} Example Road, Exampleville, OH 43000"
+        if not any(r["address"] == address for r in self.case.addr):
+            self.case.addr.append(dict(address=address, complete=True, distance=11,
+                                       source="US DOT National Address Database"))
+        if not hasattr(self.case, "_grounding_hints"):
+            self.case._grounding_hints = {}
+        self.case._grounding_hints[fid] = [
+            dict(address=address, matched_number=str(number), box=[80, 40, 100, 60])]
+        return fid
+
+    def test_post_scan_checks_once_and_up_to_three_distinct_drafts(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        for number in [110, 110, 111, 112, 113]:
+            self.proposal(number, model="YOLOE" if number == 111 else "OWLv2")
+        before = deepcopy(self.case.frames)
+        states = []
+        self.ground.side_effect = lambda case: states.append(auto_review.status(case)["state"])
+        with patch.object(self.case, "verify_property", side_effect=[RuntimeError(), {}, {}]) as verify:
+            progress = self.review()
+            auto_review.start(self.case)
+            auto_review._finish_checks(self.case)
+        self.assertEqual(states, ["running"])
+        self.assertEqual(progress, dict(state="complete", total=0, checked=0, added=0, errors=0))
+        self.county.assert_called_once_with(self.case.lat, self.case.lng, self.case.addr)
+        self.assertEqual(self.case._county_check, {"status": "ok"})
+        self.assertEqual([c.args[0] for c in verify.call_args_list],
+                         [r["address"] for r in self.case.addr[:3]])
+        self.assertEqual(self.case.frames, before)
+
+    def test_draft_eligibility_and_public_membership_are_independent(self):
+        self.proposal(110, model="Manual")
+        self.proposal(111, status="confirmed")
+        self.proposal(112, status="rejected")
+        self.proposal(113)
+        self.case.review_revisions["p3"] = 1
+        fid = self.proposal(114)
+        self.case.frames[fid]["license_url"] = ""
+        fid = self.proposal(115)
+        self.case.frames[fid]["credit"] = "Google"
+        fid = self.proposal(116)
+        with patch("draft_address.for_frame", return_value={"address": "Never a public row"}) as draft:
+            self.review()
+        draft.assert_called_once_with(self.case, fid)
+        self.county.assert_not_called()
+        self.assertFalse(hasattr(self.case, "_county_check"))
+
+    def test_opt_out_keeps_grounding(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.proposal(110)
+        with patch.dict(os.environ, SIGHTLINE_COUNTY_CHECK="0", SIGHTLINE_DRAFT_CHECK="0"), \
+                patch("draft_address.for_frame") as draft:
+            self.assertEqual(self.review()["state"], "complete")
+        self.ground.assert_called_once_with(self.case)
+        self.county.assert_not_called()
+        draft.assert_not_called()
+
+    def test_county_opt_out_keeps_public_draft_checks_and_uses_cache(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.proposal(110)
+        self.proposal(111)
+        first, second = (r["address"] for r in self.case.addr)
+        self.case.property_checks[first] = {"status": "street_match"}
+        with patch.dict(os.environ, SIGHTLINE_COUNTY_CHECK="0"), \
+                patch("westkite.check", return_value={"status": "no_exact_match"}) as check:
+            self.review()
+        check.assert_called_once_with(second)
+        self.assertEqual(self.case.property_checks[first]["status"], "street_match")
+        self.assertEqual(self.case.property_checks[second]["status"], "no_exact_match")
+        self.county.assert_not_called()
+
+    def test_draft_opt_out_keeps_supported_county_lookup(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.proposal(110)
+        with patch.dict(os.environ, SIGHTLINE_DRAFT_CHECK="0"):
+            self.review()
+        self.county.assert_called_once_with(self.case.lat, self.case.lng, self.case.addr)
+
+    def test_optional_failures_leave_progress_and_remaining_checks_intact(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.proposal(110)
+        self.ground.side_effect = RuntimeError("private")
+        self.county.side_effect = RuntimeError("private")
+        with patch.object(self.case, "verify_property") as verify:
+            self.assertEqual(self.review(), dict(state="complete", total=0, checked=0, added=0, errors=0))
+        verify.assert_called_once_with(self.case.addr[0]["address"])
+        self.assertFalse(hasattr(self.case, "_county_check"))
+
+    def test_case_switch_discards_county_results_and_skips_drafts(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.proposal(110)
+        self.county.side_effect = lambda *_: self.case.cancel.set() or {"status": "ok"}
+        self.assertEqual(self.review()["state"], "partial")
+        self.assertFalse(hasattr(self.case, "_county_check"))
+
+    def test_supported_area_without_addresses_performs_no_external_lookup(self):
+        self.case.lat, self.case.lng = 39.96, -83.05
+        self.review()
+        self.county.assert_not_called()
+        self.ground.assert_called_once_with(self.case)
 
     def test_selects_three_distinct_high_resolution_views_without_detections_first(self):
         self.photo(960)

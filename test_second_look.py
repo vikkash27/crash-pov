@@ -36,6 +36,90 @@ class SecondLookTests(unittest.TestCase):
     def check(self):
         return scan.run(self.case, self.key)
 
+    def enable_rediscovery(self):
+        engine = self.case.engine
+        engine.model = "owl"
+        engine.detector = scan.detail_detector.owl
+        engine.info["ready"] = True
+        self.available = self.enterContext(patch("rediscover.status", return_value={"ready": True}))
+        candidate = {**hit([200, 100, 230, 140]), "model": "YOLOE tiled · OWLv2 crop check"}
+        self.fallback = self.enterContext(patch("rediscover.fallback", return_value=[candidate]))
+
+    def test_empty_frame_fallback_is_pending_and_cached(self):
+        self.enable_rediscovery()
+        self.assertEqual(self.check()["added"], 1)
+        result, = self.frame["detections"]
+        self.assertEqual(result["model"], "YOLOE tiled · OWLv2 crop check · second look")
+        self.assertEqual((result["status"], result["proof"], result["address"]), ("pending", "", ""))
+        self.assertTrue(self.check()["already_checked"])
+        self.fallback.assert_called_once_with(self.detect.call_args.args[0], [])
+        self.match.assert_called_once()
+
+    def test_existing_owl_detail_result_skips_rediscovery(self):
+        self.enable_rediscovery()
+        self.detect.return_value = [hit([200, 10, 240, 60])]
+        self.assertEqual(self.check()["added"], 1)
+        self.available.assert_not_called()
+        self.fallback.assert_not_called()
+
+    def test_existing_manual_or_rejected_boxes_each_block_rediscovery(self):
+        self.enable_rediscovery()
+        for model, status in [("Manual", "pending"), ("OWLv2", "rejected"), ("OWLv2", "confirmed")]:
+            with self.subTest(model=model, status=status):
+                self.frame["detections"][:] = [{**hit([5, 10, 25, 30]), "model": model,
+                                                "status": status, "proof": "Unchanged"}]
+                before = deepcopy(self.frame["detections"])
+                self.assertEqual(self.check()["added"], 0)
+                self.assertEqual(self.frame["detections"], before)
+                self.case._second_look_hints.clear()
+        self.available.assert_not_called()
+        self.fallback.assert_not_called()
+
+    def test_fallback_requires_real_owl_engine(self):
+        self.enable_rediscovery()
+        self.case.engine.detector = object()
+        self.assertEqual(self.check()["added"], 0)
+        self.available.assert_not_called()
+        self.fallback.assert_not_called()
+
+    def test_optional_missing_or_failed_preserves_hints(self):
+        self.enable_rediscovery()
+        self.available.return_value = {"ready": False}
+        self.assertEqual(self.check()["hints"], self.hints)
+        self.fallback.assert_not_called()
+        self.case._second_look_hints.clear()
+        self.available.return_value = {"ready": True}
+        self.fallback.side_effect = RuntimeError("private error")
+        with self.assertLogs("sightline") as logs:
+            self.assertEqual(self.check()["hints"], self.hints)
+        self.assertNotIn("private error", str(logs.output))
+        self.assertEqual(self.frame["detections"], [])
+
+    def test_manual_mark_during_fallback_discards_even_unrelated_results(self):
+        self.enable_rediscovery()
+
+        def mark(image, existing):
+            self.assertTrue(self.case.engine.detect_lock.locked())
+            self.case.decide({"frame_id": self.key, "box": [10, 10, 40, 40]}, mark=True)
+            return [hit([200, 100, 230, 140])]
+
+        self.fallback.side_effect = mark
+        self.assertEqual(self.check()["added"], 0)
+        self.assertEqual([row["model"] for row in self.frame["detections"]], ["Manual"])
+
+    def test_cancel_during_fallback_prevents_ocr_and_commit(self):
+        self.enable_rediscovery()
+
+        def cancel(image, existing):
+            self.case.cancel.set()
+            return [hit([10, 20, 30, 40])]
+
+        self.fallback.side_effect = cancel
+        with self.assertRaises(ValueError):
+            self.check()
+        self.match.assert_not_called()
+        self.assertEqual(self.frame["detections"], [])
+
     def test_pending_proposals_preserve_decisions_and_elapsed(self):
         for i, status in enumerate(["confirmed", "rejected", "pending"]):
             self.case.decide({"frame_id": self.key, "box": [100*i, 0, 100*i+40, 40]}, mark=True)

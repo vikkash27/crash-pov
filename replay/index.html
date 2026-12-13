@@ -3,11 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <title>Junction replay · Sightline</title>
 <link rel="stylesheet" href="/replay/style.css">
+<link rel="stylesheet" href="/replay/city.css">
+<link rel="stylesheet" href="/replay/observer.css">
+<script defer src="/map-loader.js"></script>
 <script defer src="/replay/parse.js"></script>
-<script defer src="/replay/scene.js"></script>
+<script defer src="/replay/roads.js"></script>
+<script defer src="/replay/vehicle-layer.js"></script>
+<script defer src="/replay/city.js"></script>
+<script defer src="/replay/real.js"></script>
+<script defer src="/replay/visibility.js"></script>
+<script defer src="/replay/observer.js"></script>
+<script defer src="/replay/location.js"></script>
 <script defer src="/replay/player.js"></script>
 </head>
 <body>
@@ -26,23 +35,51 @@
 <main>
   <div class="titlebar">
     <h1>Junction replay</h1>
-    <div class="views" role="group" aria-label="Replay perspective">
-      <button type="button" data-view="driver" aria-pressed="true"><i class="key a"></i>Driver A</button>
-      <button type="button" data-view="overhead" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 2v7H2m20 0h-7V2M2 15h7v7m6 0v-7h7"/></svg>Overhead</button>
-      <button type="button" data-view="other" aria-pressed="false"><i class="key b"></i>Driver B</button>
+    <div class="views" role="group" aria-label="Replay perspective" hidden>
+      <button type="button" data-view="orbit" aria-pressed="true">3D map</button>
+      <button type="button" data-view="overhead" aria-pressed="false">Overhead</button>
+      <button type="button" data-view="driver" aria-pressed="false"><i class="key a"></i>Chase A</button>
+      <button type="button" data-view="other" aria-pressed="false"><i class="key b"></i>Chase B</button>
     </div>
   </div>
   <div class="workspace">
-    <section class="viewer" aria-label="Illustration player">
+    <section class="viewer" aria-label="Mapped replay">
       <div class="stage">
-        <canvas id="scene" role="img" aria-label="Illustration of two vehicles crossing a generic intersection"></canvas>
-        <div class="stamp"><span aria-hidden="true"></span>Illustration · Not evidence</div>
-        <div id="frameInfo">Driver A</div>
+        <div id="scene" hidden></div>
+        <section id="mapPrompt" aria-labelledby="mapTitle">
+          <svg class="mapIcon" viewBox="0 0 120 94" aria-hidden="true">
+            <path d="M4 56 60 25l56 31-56 32Z M4 56v5l56 31 56-31v-5M60 88v4" stroke="#738696"/>
+            <g fill="#233849" stroke="#96adc0">
+              <path d="M21 37 36 29l15 8v19l-15 8-15-8Z M21 37l15 8 15-8M36 45v19"/>
+              <path d="M44 13 60 4l16 9v27l-16 9-16-9Z M44 13l16 9 16-9M60 22v27"/>
+              <path d="M77 38 89 31l12 7v17l-12 7-12-7Z M77 38l12 7 12-7M89 45v17"/>
+            </g>
+            <path d="m30 70 39-22m-10 1 10-1-4 8" stroke="#43d6ff" stroke-width="3"/>
+            <path d="m92 71-25-14m5 9-5-9 11 1" stroke="#ff8950" stroke-width="3"/>
+          </svg>
+          <span class="mapKind" id="mapKind">Case location</span>
+          <h2 id="mapTitle">Checking the current search…</h2>
+          <p id="mapMessage" role="status"></p>
+          <div class="mapActions">
+            <button type="button" class="primary" id="loadOffline" hidden disabled>Load offline demo</button>
+            <button type="button" class="primary" id="loadMap" disabled>Load 3D map</button>
+            <button type="button" id="loadGoogle" disabled>Google 3D reference</button>
+            <button type="button" id="cancelMap" hidden>Cancel loading</button>
+            <a id="returnReview" href="/" hidden>Return to Review →</a>
+          </div>
+          <p id="providerNotice">Loading the map shares the area with OpenFreeMap. Google 3D shares the location with Google for a separate reference view.</p>
+        </section>
+        <div class="stamp" hidden><span aria-hidden="true"></span><strong id="stampText"></strong></div>
+        <div id="frameInfo" hidden></div>
       </div>
-      <div class="controls">
+      <div id="mapBar" hidden>
+        <p id="mapStatus" role="status"></p>
+        <button type="button" id="changeMap">Map options</button>
+      </div>
+      <div class="controls" hidden>
         <div class="scrubber">
-          <progress max="5" value="4.2" aria-hidden="true" id="track"></progress>
-          <input type="range" id="time" min="-5" max="0" step="0.01" value="-0.8" aria-label="Time relative to assumed contact">
+          <progress max="5" value="2.8" aria-hidden="true" id="track"></progress>
+          <input type="range" id="time" min="-5" max="0" step="0.01" value="-2.2" aria-label="Time relative to assumed contact">
         </div>
         <div class="ticks" aria-hidden="true"><span>−5 s</span><span>−4</span><span>−3</span><span>−2</span><span>−1</span><span>0 s</span></div>
         <div class="transport">
@@ -54,7 +91,7 @@
           <button type="button" id="reset" aria-label="Reset to five seconds before contact" title="Reset to start">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.8 8"/></svg>
           </button>
-          <span id="readout">−0.80 s</span><span class="contact">to assumed contact</span>
+          <span id="readout">−2.20 s</span><span class="contact">to assumed contact</span>
           <select id="rate" aria-label="Playback speed">
             <option value="0.25">0.25×</option>
             <option value="0.5">0.5×</option>
@@ -63,23 +100,32 @@
           </select>
         </div>
       </div>
-      <button id="reviewLink" type="button">Review assumptions to play ↓</button>
+      <button id="reviewLink" type="button" hidden>Review assumptions to play ↓</button>
+      <div id="observerPanel"></div>
       <div class="assumptions">
-        <h2>What this sketch assumes</h2>
-        <p>Both cars travel straight at constant speeds through a generic intersection. At 0 s, A’s front meets B’s side by design. No recording or site measurements are used. This illustration cannot determine fault.</p>
+        <h2>How to read the replay</h2>
+        <p>The white diamond marks the search point. The replay follows mapped road centerlines at constant assumed speeds. Vehicle icons are enlarged and tall buildings shortened for clarity. The paths meet at 0 s by design. This simulation cannot establish what happened or determine fault.</p>
+        <section class="replay-context" aria-labelledby="contextTitle">
+          <h2 id="contextTitle">Search location</h2>
+          <p id="contextStatus" role="status">Checking the current search…</p>
+          <div id="contextLinks" hidden>
+            <a id="contextCity" target="_blank" rel="noopener noreferrer">Viewpoints · 3D buildings ↗</a>
+            <a id="contextStreet" target="_blank" rel="noopener noreferrer">Street View &amp; 3D flyover ↗</a>
+          </div>
+        </section>
       </div>
     </section>
     <aside id="editor" aria-label="Scenario editor">
       <h2><label for="description">Describe the crossing</label></h2>
-      <textarea id="description" spellcheck="false" autocomplete="off" autocorrect="off" rows="3" maxlength="1500">I was driving northbound at 25 mph. A car came from my left at 18 mph.</textarea>
+      <textarea id="description" spellcheck="false" autocomplete="off" autocorrect="off" rows="3" maxlength="1500" placeholder="Example: I was heading north at 25 mph. Another car came from my left at 18 mph."></textarea>
       <button type="button" id="apply">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 11h10M4 17h4m3 1 3 3 7-8"/></svg>
         Apply description
       </button>
-      <p class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Stays in this tab. No saving or sending.</p>
+      <p class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Your description stays in this tab.</p>
       <p id="warning" hidden role="status"></p>
       <div id="drivers"></div>
-      <p class="help">Choose travel directions at right angles. Speeds are 1–60 mph.</p>
+      <p class="help">Choose the closest compass headings on crossing roads. Enter speeds from 1 to 60 mph.</p>
       <div class="check">
         <label for="reviewed"><input type="checkbox" id="reviewed" autocomplete="off"><span>I’ve reviewed both paths, speeds and the assumed contact.</span></label>
         <p id="gate" aria-live="polite">Review the assumptions to enable Play.</p>

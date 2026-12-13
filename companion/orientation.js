@@ -17,15 +17,18 @@
     if (supplied.origin !== 'https://www.google.com' || supplied.pathname !== '/maps/@' ||
         supplied.username || supplied.password || supplied.hash) return;
     const q = supplied.searchParams;
+    // Preserve the optional final period accepted by street_availability.py.
+    const pano = q.get('pano');
     if (q.get('api') !== '1' || q.get('map_action') !== 'pano' ||
-        !q.get('pano') || !/^[A-Za-z0-9_-]{1,256}$/.test(q.get('pano'))) return;
+        !pano || pano.length > 256 || q.getAll('pano').length !== 1 ||
+        !/^[A-Za-z0-9_-]+\.?$/.test(pano)) return;
     const here = pair(point), there = pair(q.get('viewpoint'));
     // Coverage formats the case to six decimals, the metadata service to seven.
     if (!here || !there || here.some((v, i) => Math.abs(v - there[i]) > 0.000001)) return;
     // Rebuild from the permitted fields only, never forward arbitrary query strings.
     const target = new URL('https://www.google.com/maps/@?api=1&map_action=pano');
     target.searchParams.set('viewpoint', there.join(','));
-    target.searchParams.set('pano', q.get('pano'));
+    target.searchParams.set('pano', pano);
     return target;
   }
 

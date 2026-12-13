@@ -24,7 +24,9 @@
   const params=new URLSearchParams(location.search);
   let run=params.get('run') || '', selected=params.get('frame') || '', pinned='', frames=[];
   let mapped=[], sample=false, paused=false, revision='', generation=0, timer;
-  let point=null;
+  let point=null, approvedPoint=null;
+  // Approval belongs to this location in this run, never to the browser or URL.
+  window.isLocationMapApproved=origin=>!!origin && !paused && origin===point && origin===approvedPoint;
   const current=()=>frames.find(f=>f.id===selected);
   const photoNum=f=>number(frames.indexOf(f));
 
@@ -160,11 +162,62 @@
       strip.scrollLeft=old.shift()||0;
     }
   }
+  let cityMap, cityRequest=0;
+  const mapFrames=()=>mapped.map(f=>({...f,photoNumber:photoNum(f)}));
+  function mapControls(){
+    const cityOpen=!$('city').hidden;
+    const mapOpen=window.isLocationMapApproved(point);
+    $('mapOptions').hidden=!point || paused;
+    $('loadMap').hidden=cityOpen || mapOpen;
+    $('locationMap').hidden=cityOpen || !mapOpen;
+    $('openCity').textContent=cityOpen?(mapOpen?'Back to map':'Close 3D buildings'):'Explore 3D buildings';
+  }
+  function closeCity(){
+    cityRequest++;
+    if(cityMap)cityMap.remove();
+    cityMap=null;
+    $('city').hidden=true;
+    $('city').replaceChildren();
+    mapControls();
+  }
+  function resetMaps(center){
+    const wasApproved=approvedPoint;
+    approvedPoint=null;
+    point=center;
+    closeCity();
+    if(wasApproved)window.renderLocationMap?.(null,[], '',null);
+    $('localPlot').open=true;
+  }
+  $('loadMap').onclick=()=>{
+    if(!point || paused || !$('city').hidden || approvedPoint)return;
+    approvedPoint=point;
+    mapControls();
+    $('localPlot').open=false;
+    renderMap();
+  };
+  $('openCity').onclick=async()=>{
+    if(!point || paused)return;
+    if(!$('city').hidden){ closeCity();return; }
+    const ticket=++cityRequest;
+    const initial=mapped;
+    $('city').hidden=false;
+    mapControls();
+    try{
+      const map=await window.showCity($('city'),point,mapFrames(),id=>{
+        if(!paused && ticket===cityRequest)select(id);
+      });
+      if(ticket!==cityRequest) return map.remove();
+      cityMap=map;
+      if(initial!==mapped)cityMap.setPhotoFrames(mapFrames());
+    }catch{
+      if(ticket===cityRequest)$('city').textContent='3D building data unavailable. Check your network or WebGL support.';
+    }
+  };
   function renderMap() {
-    if (!point || paused || typeof window.renderLocationMap!=='function') return;
+    if (!window.isLocationMapApproved(point) || typeof window.renderLocationMap!=='function') return;
     const origin=point;
     try {
-      window.renderLocationMap(origin,mapped.map(f=>({...f,photoNumber:photoNum(f)})),current()?.id || '',id=>{
+      window.renderLocationMap(origin,mapFrames(),current()?.id || '',id=>{
         if (!paused && origin===point && id!==selected && mapped.some(f=>f.id===id)) select(id);
       });
     } catch {
@@ -218,8 +271,7 @@
   };
 
   function empty(title,body) {
-    point=null;
-    $('locationMap').hidden=true;
+    resetMaps(null);
     $('workspace').hidden=true;
     $('empty').hidden=false;
     $('compare').hidden=true;
@@ -251,16 +303,22 @@
     const signature=JSON.stringify([sample,center,!next.length && data.running,next.map(f=>[f.id,f.pos,f.heading,f.date])]);
     if(signature===revision) return;
     revision=signature;
-    point=center;
+    if(!center || center.lat!==point?.lat || center.lng!==point?.lng) {
+      resetMaps(center);
+    }
     frames=next;mapped=frames.filter(f=>f.pos);
     if(!current() && frames.length) selected=(mapped[0]||frames[0]).id;
     if(!frames.some(f=>f.id===pinned)||selected===pinned) pinned='';
     $('empty').hidden=true;$('workspace').hidden=false;
     $('compare').hidden=frames.length<2;
     $('workspace').classList.toggle('noplot',!point || !frames.length);
-    $('locationMap').hidden=!point;
+    mapControls();
     $('localPlot').hidden=!mapped.length;
     $('viewer').hidden=$('gallery').hidden=!frames.length;
+    if(cityMap){
+      cityMap.setPhotoFrames(mapFrames());
+      cityMap.resize();
+    }
     if(!frames.length) {
       $('plotHeading').textContent='Search location';
       $('count').textContent=data.running?'Waiting for photos…':'No photos found';

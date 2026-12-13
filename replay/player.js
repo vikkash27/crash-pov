@@ -2,14 +2,14 @@
 
 (() => {
   const $ = id => document.getElementById(id);
-  const canvas=$('scene'), context=canvas.getContext('2d');
+  const canvas=$('scene');
   const directions={N:'North',E:'East',S:'South',W:'West'};
-  const views={driver:'Driver A',overhead:'Overhead',other:'Driver B'};
+  const views={orbit:'3D map',driver:'Chase A',overhead:'Overhead',other:'Chase B'};
   const fields=['aDir','aMph','bDir','bMph'];
-  const start=-5, preview=-.8;
-  let model, t=preview, view='driver', playing=false, fromPreview=true;
+  const start=-5, preview=-2.2;
+  let model, t=preview, view='orbit', playing=false, fromPreview=true;
   let frameId=0, last=0, draft=false, applied='';
-  let width=0, height=0;
+  let replay,edited=false;
   const warnings=new Set();
   const provenance={};
   let relativeTurn=0;
@@ -44,14 +44,14 @@
   }
   function readWarnings(){
     warnings.clear();
-    if(model.warning)warnings.add(model.warning);
+    if(model.warning)warnings.add(model.warning.replace('The sketch','The direction editor'));
     const text=applied.toLowerCase().replace(/[–—−‑]/g,'-').replace(/[’‘]/g,"'").replace(/\s+/g,' ');
     const noContact=/\b(?:near[ -]?miss\w*|close call|missed|avoided|(?:almost|nearly|narrowly) (?:an? )?(?:hit|struck|colli\w*|crash\w*|impact|touch\w*|clip\w*|rear[ -]?end\w*)|no (?:actual )?(?:contact|impact|collision|crash)|(?:never|not|didn't|didnt) (?:actually )?(?:touch(?:ed)?|hit|collide[d]?|crash(?:ed)?|ma(?:ke|de) contact)|without (?:touching|hitting|colliding|contact|making contact))\b/.test(text);
     const unsupported=/perpendicular|unsupported|straight paths|stationary/i.test(model.warning) ||
       /\b(?:rear[ -]?end\w*|from behind|head[ -]?on|side[ -]?swip\w*|turn\w*|roundabout|merg\w*|parked|brak\w*|stopped|overtak\w*|revers\w*)\b/.test(text);
     if(noContact||unsupported){
-      const reason=noContact?'This sketch cannot show a near miss.':'This sketch cannot represent the described maneuver.';
-      warnings.add(reason+' The illustration forces contact between A’s front and B’s side at 0 s.');
+      const reason=noContact?'This replay cannot show a near miss.':'This replay cannot represent the described maneuver.';
+      warnings.add(reason+' The paths meet at 0 s by design.');
     }
     // Preserve the relative turn only when the parser resolved both headings.
     const compass='NESW';
@@ -60,7 +60,7 @@
   }
   function syncGate(){
     const valid=$('aMph').validity.valid&&$('bMph').validity.valid;
-    const locked=draft||!valid;
+    const locked=draft||!valid||!replay?.ready;
     $('reviewed').disabled=locked;
     if(locked)$('reviewed').checked=false;
     const accepted=!locked&&$('reviewed').checked;
@@ -69,9 +69,10 @@
     $('play').querySelector('span').textContent=playing?'Pause':t===0?'Replay':fromPreview?'Play 5 s':'Play';
     $('gate').textContent=draft?'Apply the description before reviewing.':
       !valid?'Enter whole speeds from 1 to 60 mph.':
+      !replay?.ready?(replay?.reason||'Checking the current search…'):
       accepted?'Playback enabled.':'Review the assumptions to enable Play.';
     $('gate').classList.toggle('ready',accepted);
-    $('reviewLink').hidden=accepted;
+    $('reviewLink').hidden=accepted||!replay?.ready;
   }
   function restrictHeading(changed){
     const vertical=key=>'NS'.includes(key);
@@ -108,10 +109,12 @@
     showWarnings();
     fromPreview=true;
     t=preview;
+    replay.setModel(model);
     draw();
     syncGate();
   }
   function adjust(key){
+    edited=true;
     pause();
     if(key.endsWith('Mph')){
       if($(key).validity.valid)model[key]=$(key).valueAsNumber;
@@ -124,6 +127,7 @@
     restartPreview();
   }
   function updateDraft(){
+    edited=true;
     pause();
     $('reviewed').checked=false;
     draft=$('description').value!==applied;
@@ -132,22 +136,11 @@
     syncGate();
   }
 
-  function resize(){
-    const rect=canvas.getBoundingClientRect();
-    width=rect.width;
-    height=rect.height;
-    if(width<=0||height<=0)return;
-    const dpi=Math.min(2,window.devicePixelRatio||1);
-    canvas.width=Math.round(width*dpi);
-    canvas.height=Math.round(height*dpi);
-    context.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
-    draw();
-  }
   function draw(){
-    if(!model||width<=0||height<=0)return;
-    window.drawScene(context,width,height,{...model,view,t});
+    if(!model)return;
+    replay.draw(t,view);
     const driver=view==='driver'?'a':'b';
-    const summary=view==='overhead'?'Overhead · North up':
+    const summary=view==='overhead'||view==='orbit'?views[view]+' · A '+model.aMph+' / B '+model.bMph+' mph':
       views[view]+' · '+directions[model[driver+'Dir']]+'bound · '+model[driver+'Mph']+' mph';
     if($('frameInfo').textContent!==summary){
       $('frameInfo').textContent=summary;
@@ -158,7 +151,8 @@
     $('readout').textContent=(t<-.005?'−':'')+seconds+' s';
     document.querySelector('.contact').textContent=t===0?'assumed contact':'to assumed contact';
     $('time').setAttribute('aria-valuetext',t===0?'Assumed contact':seconds+' seconds before assumed contact');
-    canvas.setAttribute('aria-label','Illustration. '+summary+'. A travels '+directions[model.aDir]+' at '+model.aMph+' mph. B travels '+directions[model.bDir]+' at '+model.bMph+' mph.');
+    if(replay.ready)canvas.setAttribute('aria-label','Simulated approach. '+summary+'. A travels '+directions[model.aDir]+' at '+model.aMph+' mph. B travels '+directions[model.bDir]+' at '+model.bMph+' mph.');
+    else canvas.removeAttribute('aria-label');
   }
   function pause(){
     if(frameId)cancelAnimationFrame(frameId);
@@ -187,7 +181,30 @@
     frameId=requestAnimationFrame(advance);
   }
 
+  function selectView(next){
+    view=next;
+    for(const choice of document.querySelectorAll('[data-view]'))choice.setAttribute('aria-pressed',choice.dataset.view===view);
+    draw();
+  }
   buildEditor();
+  replay=window.createReplayLocation({
+    changed(){
+      $('reviewed').checked=false;
+      pause();
+      if(!replay.ready && (view==='driver'||view==='other'))selectView('orbit');
+      else draw();
+    },
+    pick(){pause();selectView('overhead')},
+    demo(){
+      if(edited)return;
+      $('description').value='Driver A traveled south at 25 mph. Driver B traveled east at 18 mph.';
+      apply();
+    },
+    reset(){
+      $('description').value='';
+      apply();
+    }
+  });
   $('description').addEventListener('input',updateDraft);
   $('apply').onclick=apply;
   $('reviewed').onchange=()=>{
@@ -214,11 +231,7 @@
     syncGate();
   };
   for(const button of document.querySelectorAll('[data-view]')){
-    button.onclick=()=>{
-      view=button.dataset.view;
-      for(const choice of document.querySelectorAll('[data-view]'))choice.setAttribute('aria-pressed',choice===button);
-      draw();
-    };
+    button.onclick=()=>selectView(button.dataset.view);
   }
   $('reviewLink').onclick=()=>{
     const target=draft?$('apply'):!$('aMph').validity.valid?$('aMph'):!$('bMph').validity.valid?$('bMph'):$('reviewed');
@@ -228,6 +241,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   window.addEventListener('pagehide',pause);
   apply();
-  new ResizeObserver(resize).observe(canvas);
-  resize();
+
 })();

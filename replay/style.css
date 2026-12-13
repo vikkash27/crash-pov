@@ -157,3 +157,82 @@ aside{border-radius:11px;border:1px solid var(--line);background:var(--card);pad
  header nav{height:auto;gap:4px 14px;flex-wrap:wrap}
  header nav a{height:32px}
 }
+.replay-context{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.replay-context #contextLinks{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:5px}
+.replay-context a{display:inline-flex;align-items:center;min-height:40px;color:var(--forest);font-weight:500;font-size:14px}
+.replay-context a:hover{color:#ac380c}
+
+/* A location is never sent to a map provider just by opening this page. */
+.stage{border-radius:11px;background:#121e2b;isolation:isolate}
+.viewer:has(.controls:not([hidden])) .stage{border-radius:11px 11px 0 0}
+#scene,.providerHost,#mapPrompt{position:absolute;inset:0;min-height:0;min-width:0}
+#mapPrompt{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;
+  background:radial-gradient(ellipse at center,#22374c 0%,#172737 58%,#101e2b 100%);color:#f1f5f8;padding:18px;z-index:3}
+#mapPrompt:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(90deg,#a9c6df10 1px,transparent 1px),linear-gradient(#a9c6df10 1px,transparent 1px);background-size:36px 36px;mask-image:radial-gradient(ellipse,#0000 5%,black 90%)}
+#mapPrompt>*{position:relative}
+main .mapIcon{width:115px;height:94px;stroke-width:1.5;margin-bottom:16px}
+.mapKind{color:#b3d0e6;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#mapTitle{margin:10px 0 6px;font-size:clamp(25px,2.3vw,34px);max-width:95%;line-height:1.14}
+#mapMessage{font-size:15px;color:#d5e2ec;max-width:440px}
+#providerNotice{font-size:12px;color:#b4c6d6;max-width:455px;line-height:1.5}
+.mapActions{display:flex;align-items:center;justify-content:center;gap:10px;margin:22px 0 15px}
+.mapActions button:not(.primary),#returnReview{border:1px solid #a7b9c89e;color:white;min-height:42px;border-radius:6px;font-weight:500}
+#returnReview{display:inline-flex;align-items:center;padding:0 15px;text-decoration:none}
+.mapActions button:not(.primary):hover,#returnReview:hover{background:#6284a535}
+.mapActions .primary{color:#191b19}
+.mapActions button:disabled{cursor:default;opacity:.55}
+#scene>div>p[role=status]{color:#f1f6f9;text-align:center;padding:30px}
+#mapBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border:1px solid var(--line);border-top:0;background:var(--card)}
+#mapStatus{font-size:13px;color:#4e554e}
+#mapStatus.unmatched{color:#8c3610}
+#changeMap{flex:none;padding:0 12px;font-size:13px;min-height:35px}
+#frameInfo,.stamp{z-index:3}
+#frameInfo{bottom:28px}
+#stampText{font-weight:500}
+.a{background:#43d6ff;box-shadow:inset 0 0 0 1px #14537550}
+.b{background:#ff8950;box-shadow:inset 0 0 0 1px #99411c40}
+.views button:disabled{cursor:default;opacity:.45}
+#description::placeholder{color:#777b76}
+@media(max-height:830px),(max-width:995px){
+ main .mapIcon{width:73px;height:56px;margin-bottom:12px}
+ #mapTitle{font-size:25px}
+ .mapActions{margin:15px 0 12px}
+ #mapMessage{font-size:14px}
+}
+@media(min-width:851px) and (max-width:995px){
+ .stage{min-height:370px}
+}
+@media(max-width:850px){
+ .stage:has(#mapPrompt:not([hidden])){min-height:352px}
+ .stage:has(#scene:not([hidden])){min-height:355px}
+}
+@media(max-width:660px){
+ .views button{min-height:39px;padding:0 4px;flex:auto;font-size:13px;white-space:nowrap}
+ .views button .key{width:8px;height:8px}
+ .mapActions{gap:8px;flex-wrap:wrap}
+ .mapActions button{font-size:13px;padding:0 11px;min-height:41px}
+ #mapPrompt{padding:16px}
+ #providerNotice{font-size:11.5px}
+ #mapBar{padding:9px 11px}
+ #mapStatus{font-size:12px}
+ #frameInfo{bottom:30px}
+}
+@media(max-width:410px){
+ .stage:has(#mapPrompt:not([hidden])){min-height:396px}
+ .views{gap:0}
+ .views button{font-size:12px;gap:4px}
+}
+.mapActions{flex-wrap:wrap}
+@media(max-width:1050px){
+ .mapActions{gap:7px}
+ .mapActions button{padding-inline:10px;font-size:13px}
+}
+@media(max-width:560px){
+ .mapActions:has(#loadOffline:not([hidden])){display:grid;grid-template-columns:auto auto;gap:8px}
+ #loadOffline{grid-column:1/-1}
+ .stage:has(#mapPrompt:not([hidden]) #loadOffline:not([hidden])){min-height:425px}
+}
+@media(max-width:355px){
+ .stage:has(#mapPrompt:not([hidden]) #loadOffline:not([hidden])){min-height:458px}
+ .mapActions button{font-size:12px}
+}
