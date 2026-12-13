@@ -3,6 +3,7 @@ import json
 import mimetypes
 from pathlib import Path
 
+import agencies
 import context_links
 import mapillary_views
 import open_business
@@ -55,6 +56,9 @@ def get(handler, path, engine):
         html = (BASE / "static/index.html").read_text(encoding="utf-8")
         hook = '<script defer src="/review-tools.js"></script>'
         handler.send(html.replace('</head>', hook + '</head>', 1), "text/html; charset=utf-8")
+    elif path == "/api/agencies":
+        state = engine.current().snapshot()
+        handler.send(dict(agencies.options(state), id=state["id"]))
     elif path == "/api/zones":
         handler.send(coverage(engine.current()))
     elif path == "/api/example":

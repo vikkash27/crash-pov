@@ -137,3 +137,11 @@ details{border-top:1px solid var(--line);padding:15px 0;font-size:14px}
 .branchTools{grid-column:1/-1;margin:0}
 .branchTools button,.availability button{height:34px;font-size:13px}
 #streetresult a,#mapillaryresult a,.branchTools a{color:#166348;font-weight:550}
+#agency{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,5vw,72px);border-top:1px solid var(--line);padding:24px 0}
+#agency p{margin:7px 0 13px;max-width:62ch}
+#agency label,#agency small{display:block;font:12px var(--mono);color:var(--muted);margin:12px 0 6px}
+#agency select{min-width:230px;max-width:100%;font:inherit;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+#agency a{font-weight:550;color:var(--forest)}
+#policyList>div{margin-top:14px}
+#agency #stateNote{font-size:13px}
+@media(max-width:770px){#agency{grid-template-columns:1fr}}

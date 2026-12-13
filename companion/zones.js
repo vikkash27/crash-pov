@@ -221,6 +221,7 @@ function render(next){
   if(!Array.isArray(next.sectors)||next.sectors.length!==8||!next.status||!next.unplaced)throw Error('Invalid response.');
   const changed=!data||next.id!==data.id||Boolean(next.example)!==Boolean(data.example);
   if(changed){
+    loadAgencies(next);
     $('streetresult').replaceChildren();
     $('mapillaryresult').replaceChildren();
     $('mapillarycheck').hidden = !next.mapillary_enabled;
@@ -366,4 +367,42 @@ function addProviderCheck(li,row) {
   }
   tools.append(feedback);
   li.append(tools);
+}
+
+async function loadAgencies(snapshot) {
+  const panel=$('agency'), select=$('agencyState'), list=$('policyList');
+  panel.hidden=true;
+  if (snapshot.example || !snapshot.available) return;
+  try {
+    const response=await fetch('/api/agencies',{cache:'no-store'});
+    if(!response.ok)return;
+    const res=await response.json();
+    if (!data || data.id!==snapshot.id || data.id!==res.id) return;
+    const states=Object.entries(res.states).sort(([,a],[,b])=>a.name.localeCompare(b.name));
+    select.replaceChildren(new Option('Choose a state or district',''));
+    for (const [code,item] of states)select.add(new Option(item.name,code));
+    $('stateNote').textContent=res.suggestion ?
+      'Approximate state · '+res.states[res.suggestion].name+' · U.S. Census Bureau, 2025 cartographic boundaries. Confirm your selection.' :
+      'No unambiguous state suggestion. Check both sides of a border.';
+    select.value=res.suggestion;
+    function show() {
+      const row=res.states[select.value];
+      list.replaceChildren();
+      if(!row) {
+        list.append(element('p','Choose a state to look up the transportation agency.'));
+        return;
+      }
+      list.append(external(row.name+' · Transportation agency',row.url));
+      if(!row.policies.length)list.append(element('p','No agency-specific recording policy verified here. Check the operator and look for a published retention schedule.'));
+      for (const entry of row.policies) {
+        const block=element('div','');
+        block.append(external(entry.agency,entry.url),element('p',entry.text));
+        list.append(block);
+      }
+      if(row.policies.length)list.append(element('small','Reference review · '+res.reviewed));
+    }
+    select.onchange=show;
+    show();
+    panel.hidden=false;
+  } catch { panel.hidden=true; }
 }

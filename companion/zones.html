@@ -106,6 +106,20 @@
       <summary></summary>
       <ul id="shopList"></ul>
     </details>
+    <section id="agency" hidden>
+      <div>
+        <h2>Who manages the road?</h2>
+        <p>Confirm the state, then check whether the relevant road is managed by a city, county or state. A camera operator can be a different organisation.</p>
+        <label for="agencyState">State or district</label>
+        <select id="agencyState"></select>
+        <p id="stateNote"></p>
+        <a href="https://fhwaapps.fhwa.dot.gov/foisp/staffnetStateDOT.do" target="_blank" rel="noopener noreferrer">Federal directory ↗</a>
+      </div>
+      <div>
+        <div id="policyList" aria-live="polite"></div>
+        <p>Operator policies apply only to the named programme. Check current terms before relying on a retention period. Counsel should review any request.</p>
+      </div>
+    </section>
     <footer>
       <span>Shop data via Esri · <a id="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <a id="license" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a></span>
       <a id="sources" href="/public-sources">Public traffic sources ↗</a>
