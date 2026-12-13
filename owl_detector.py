@@ -146,6 +146,7 @@ def _proposals(logits, boxes, size):
     best = camera.max(axis=1)
     other = scores[:, len(_QUERIES):].max(axis=1)
     keep = (best >= _THRESHOLD) & (best > other) & ((camera >= .25).sum(axis=1) >= 2)
+    keep &= np.isfinite(logits).all(axis=1) & np.isfinite(boxes).all(axis=1)
     hits = []
     for i in np.flatnonzero(keep)[np.argsort(-best[keep])]:
         cx, cy, w, h = boxes[i] * max(size)
