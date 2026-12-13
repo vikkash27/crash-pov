@@ -37,6 +37,8 @@ Open the [local public traffic directory](http://127.0.0.1:8765/public-sources) 
 
 For UI integration, `GET /api/public-sources?run_id=…` returns a `sources` array, and `POST /api/verify-property` accepts `run_id` and a matching `address` from this case's public address suggestions. Repeated successful lookups are reused in memory for this case only. The service listens only on loopback.
 
+For a run log, `GET /api/summary?run_id=…` returns aggregate counts and timings only: views, model proposals confirmed, rejected and pending, manual additions, distinct confirmed premises, address candidates, businesses with all contact fields, and seconds to the first image and first proposal. It carries no coordinates, addresses, names or reviewer notes, so its numbers can be quoted in a handoff. `curl -s http://127.0.0.1:8765/api/summary` prints the current case.
+
 Run `python evaluate.py --set holdout` to reproduce the independent detector measurements in [the brief](TEAM_BRIEF.md).
 
 ### Optional sponsor tools

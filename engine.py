@@ -409,6 +409,27 @@ class Case:
             if result is not None:
                 det["property_check"] = result
 
+    def summary(self):
+        """Aggregate counts for a run log. No coordinates, addresses, names or notes."""
+        state = self.snapshot()
+        found = [d for f in state["frames"] for d in f["detections"]]
+        model = [d for d in found if d["model"] != "Manual"]
+        manual = [d for d in found if d["model"] == "Manual"]
+        tally = lambda rows, status: sum(d["status"] == status for d in rows)
+        premises = {" ".join(d["address"].casefold().split()) for d in found if d["status"] == "confirmed"}
+        return dict(run_id=state["id"], mode=state["mode"], running=state["running"], stages=state["stages"],
+                    detector=state["detector"]["model"], detector_ready=state["detector"]["ready"],
+                    elapsed_seconds=state["elapsed"], first_image_seconds=state["times"].get("first_image"),
+                    first_proposal_seconds=state["times"].get("first_detection"),
+                    views=len(state["frames"]), views_analysed=state["counts"]["analysed"],
+                    proposals=len(model), proposals_confirmed=tally(model, "confirmed"),
+                    proposals_rejected=tally(model, "rejected"), proposals_pending=tally(model, "pending"),
+                    manual_additions=len(manual), manual_confirmed=tally(manual, "confirmed"),
+                    premises_confirmed=len(premises), address_candidates=len(state["addresses"]),
+                    businesses=len(state["businesses"]),
+                    businesses_complete=sum(bool(b.get("complete")) for b in state["businesses"]),
+                    notices=len(state["messages"]))
+
     def snapshot(self):
         with self.lock:
             frames = copy.deepcopy(list(self.frames.values()))

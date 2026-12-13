@@ -54,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/public-sources":
                 run = app.current(args.get("run_id"))
                 return self.send({"sources":public_sources.directory(run.snapshot())})
+            if path == "/api/summary":
+                return self.send(app.current(args.get("run_id")).summary())
             if path == "/api/addresses":
                 return self.send(dict(addresses=app.current().ranked(args.get("frame_id"))))
             if path == "/api/report":

@@ -163,6 +163,20 @@ class LiveCase(unittest.TestCase):
         self.assertNotIn("125 Main St", html)
         self.assertNotIn("https://example.org/photo/1", html)
 
+        summary = run.summary()
+        self.assertEqual({k: summary[k] for k in (
+            "views", "views_analysed", "proposals", "proposals_confirmed", "proposals_rejected",
+            "proposals_pending", "manual_additions", "manual_confirmed", "premises_confirmed",
+            "address_candidates", "businesses", "businesses_complete", "running", "detector")},
+            dict(views=2, views_analysed=2, proposals=4, proposals_confirmed=1, proposals_rejected=1,
+                 proposals_pending=2, manual_additions=1, manual_confirmed=0, premises_confirmed=1,
+                 address_candidates=1, businesses=1, businesses_complete=0, running=False,
+                 detector="Fake detector"))
+        self.assertIsNotNone(summary["first_proposal_seconds"])
+        published = json.dumps(summary)
+        for private in (ADDRESS, "Main St", "Dome camera", "Test Cafe", str(LAT), str(LNG), "example.org"):
+            self.assertNotIn(private, published)
+
         run.decide(dict(frame_id=first["id"], detection_id=confirmed["id"], status="pending"))
         html = report.render(run.snapshot(), run.images.copy())
         self.assertIn("No reportable premises", html)
@@ -280,6 +294,9 @@ class Service(unittest.TestCase):
             self.assertIn("error", answer)
         self.assertEqual(self.call("GET", "/api/report?run_id=" + old["id"])[0], 400)
         self.assertEqual(self.call("GET", "/api/public-sources?run_id=" + old["id"])[0], 400)
+        self.assertEqual(self.call("GET", "/api/summary?run_id=" + old["id"])[0], 400)
+        status, summary = self.call("GET", "/api/summary?run_id=" + new["id"])
+        self.assertEqual((status, summary["run_id"], summary["views"]), (200, new["id"], 1))
         self.assertEqual(self.call("GET", frame["url"])[0], 400)
         after = self.finished()
         self.assertEqual(after["id"], new["id"])
