@@ -100,7 +100,20 @@ figcaption{justify-content:space-between;margin-top:.9cqw}
 .report .copy{max-width:32cqw;margin-inline:auto}
 .report figcaption{color:var(--amber);margin:0 0 .85cqw}
 .report figcaption span{color:var(--muted)}
-.closing h2{font-size:6cqw}
+.pilot{padding-inline:5.6cqw;justify-content:space-between;gap:3.5cqw}
+.pilot .copy{width:36cqw}
+.pilot h2{font-size:6.3cqw;letter-spacing:-.055em}
+.pilot .copy p{font-size:1.84cqw;margin-top:1.3cqw}
+.plan{list-style:none;margin:0;padding:0;width:48cqw}
+.plan li{display:flex;gap:1.65cqw;align-items:flex-start;padding:2.15cqw 0;border-top:1px solid #393939}
+.plan li:last-child{border-bottom:1px solid #393939}
+.plan span{font:1.35cqw/1.1 var(--mono);color:var(--amber);margin-top:.4cqw}
+.plan h3{font-size:2.12cqw;font-weight:550;letter-spacing:-.035em;line-height:1.14;margin:0}
+.plan p{margin:.68cqw 0 0;color:#bdbdbb;font-size:1.56cqw;line-height:1.38;max-width:41cqw;text-wrap:pretty}
+.pilot.active li{animation:expose .58s var(--ease) .06s backwards}
+.pilot.active li:nth-child(2){animation-delay:.2s}
+.pilot.active li:nth-child(3){animation-delay:.34s}
+.closing h2{font-size:7.7cqw;letter-spacing:-.055em}
 .closing p{max-width:37cqw}
 .actions{gap:2.25cqw;margin-top:2.5cqw}
 .actions .primary{background:var(--amber);color:#17110a;padding:1em 1.35em;border-radius:.5cqw}

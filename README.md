@@ -6,7 +6,7 @@ A local accident-evidence review tool for the Swans Client Challenge. Search aro
 
 ## Demo
 
-Open the [seven-slide Swans presentation](http://127.0.0.1:8765/static/pitch/index.html#1) with the local app running. Use the arrow keys to advance, **F** for fullscreen, **N** for speaker notes or **P** to run the silent 90-second presentation. The animations are condensed recordings. Slide 6 uses a separate training case.
+Open the [eight-slide Swans presentation](http://127.0.0.1:8765/static/pitch/index.html#1) with the local app running. Use the arrow keys to advance, **F** for fullscreen, **N** for speaker notes or **P** to run the silent 90-second presentation. The animations are condensed recordings. Slide 6 uses a separate training case. Slides 7 and 8 close with the proposed Swans pilot and Q&A.
 
 Open [Atlas](http://127.0.0.1:8765/static/next/index.html) after starting the app. Choose **Use sample images**, then **Evidence**, to inspect the source and proposed camera crop. **Classic review** opens the same case with tools for marking a missed fixture and preparing the handoff. Live searches support **Mapped 3D** with real vector tiles. The opening globe and fly-in are illustrations.
 
