@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+MODELS = {"owl": "owl_detector", "yolo": "detector", "detail": "detail_detector", "crosscheck": "corroborate"}
+
 
 def overlap(a, b):
     inter = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
@@ -28,7 +30,7 @@ def match(proposals, truth):
 
 def evaluate(folder, model):
     photos = Path(__file__).parent / folder
-    detector = importlib.import_module('owl_detector' if model == 'owl' else 'detector')
+    detector = importlib.import_module(MODELS[model])
     status = detector.status()
     if not status["ready"]:
         raise SystemExit("Download the selected model first. See README.")
@@ -40,26 +42,31 @@ def evaluate(folder, model):
         filename = photos / name.strip().lstrip('*')
         if hashlib.sha256(filename.read_bytes()).hexdigest() != digest:
             raise RuntimeError("File checksum mismatch")
+        if filename.suffix.lower() != '.jpg':
+            continue
         with Image.open(filename) as image:
             results[filename.name] = detector.detect(ImageOps.exif_transpose(image).convert('RGB'))
     elapsed = time.monotonic() - start
     truth = json.loads((photos / 'manifest.json').read_text())
     assert {r['file'] for r in truth} == set(results)
-    tp = fp = fn = 0
+    tp = fp = fn = negatives = false_frames = 0
     for row in truth:
         hits = results[row['file']]
         ious = match(hits, row['boxes'])
+        if not row['boxes']:
+            negatives += 1
+            false_frames += bool(hits)
         tp += len(ious)
         fp += len(hits)-len(ious)
         fn += len(row['boxes'])-len(ious)
         print(row['file'], 'annotated', len(row['boxes']), 'proposed', len(hits), 'matched IoUs', ious)
     return dict(model=model, dataset=folder, frames=len(results), true_positive=tp, false_positive=fp,
-                missed=fn, elapsed_seconds=round(elapsed, 2))
+                missed=fn,negative_frames=negatives,triggered_negatives=false_frames, elapsed_seconds=round(elapsed, 2))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--set', choices=('samples','holdout'), default='holdout')
-    parser.add_argument('--model', choices=('owl','yolo'), default='owl')
+    parser.add_argument('--set', choices=('samples','holdout','challenge'), default='holdout')
+    parser.add_argument('--model', choices=list(MODELS), default='owl')
     args = parser.parse_args()
     print(json.dumps(evaluate(args.set,args.model)))

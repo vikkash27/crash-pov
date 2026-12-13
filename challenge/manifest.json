@@ -1,0 +1,108 @@
+[
+  {
+    "file": "day-01.jpg",
+    "credit": "Yale Privacy Lab",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Surveillance_under_Surveillance_-_Greater_New_Haven_0056.jpg",
+    "date": "2017-08-06",
+    "boxes": [
+      [
+        1316,
+        498,
+        1344,
+        521
+      ]
+    ],
+    "description": "A dome beneath the storefront ledge. The angled fixture beside it and the gooseneck lamps above the sign are lights.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "day-02.jpg",
+    "credit": "Joe Mabel",
+    "license": "CC BY-SA 3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Seattle_-_Diller_Hotel_Building_01.jpg",
+    "date": "2009-05-31",
+    "boxes": [],
+    "description": "Shopfront on a Seattle corner. Globe streetlights, traffic signals and curved lamps are visible. No camera is identifiable.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "day-03.jpg",
+    "credit": "Brainulator9",
+    "license": "Public domain",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Target_exterior_in_Northern_Virginia_-_November_2019.jpg",
+    "date": "2019-11-20",
+    "boxes": [
+      [
+        776,
+        740,
+        790,
+        756
+      ],
+      [
+        1490,
+        719,
+        1515,
+        742
+      ],
+      [
+        1643,
+        690,
+        1656,
+        702
+      ]
+    ],
+    "description": "Three camera housings on the retail façade, one beside the left window, one on the first entrance column and one above the roof edge. The cluster at the far right is too indistinct to classify.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "day-04.jpg",
+    "credit": "Yale Privacy Lab",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Surveillance_under_Surveillance_-_Greater_New_Haven_0041.jpg",
+    "date": "2017-08-06",
+    "boxes": [
+      [
+        665,
+        334,
+        690,
+        348
+      ]
+    ],
+    "description": "A single white camera at the end of the low concrete ledge, with dark glass to its left and a hedge behind it.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "day-05.jpg",
+    "credit": "Russell Bernice",
+    "license": "CC BY 2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Claim_jumper_restaurant_exterior.jpg",
+    "date": "2008-06-04",
+    "boxes": [],
+    "description": "Restaurant entrance with a large projecting street lamp, recessed lights and wall fixtures. No camera is identifiable.",
+    "lat": null,
+    "lng": null
+  },
+  {
+    "file": "day-06.jpg",
+    "credit": "Yale Privacy Lab",
+    "license": "CC BY-SA 4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Surveillance_under_Surveillance_-_Greater_New_Haven_0077.jpg",
+    "date": "2017-08-06",
+    "boxes": [
+      [
+        784,
+        529,
+        800,
+        542
+      ]
+    ],
+    "description": "One small dome mounted to the right of the doorway. A lit rectangular fixture and a street lantern are to the left.",
+    "lat": null,
+    "lng": null
+  }
+]

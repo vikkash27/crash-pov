@@ -26,6 +26,7 @@ import westkite
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger("sightline")
+DETECTORS = {"owl": "owl_detector", "yolo": "detector", "detail": "detail_detector", "crosscheck": "corroborate"}
 STAGES = ("imagery", "detection", "addresses", "businesses")
 US_STATES = set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI".split())
 
@@ -146,7 +147,7 @@ class Engine:
         if model != "manual":
             try:
                 if self.detector is None:
-                    self.detector = importlib.import_module("owl_detector" if model == "owl" else "detector")
+                    self.detector = importlib.import_module(DETECTORS[model])
                 result = self.detector.status()
                 self.info.update({k: result[k] for k in ("ready","model","threshold","license") if k in result})
             except Exception as exc:
@@ -185,6 +186,7 @@ class Case:
         self.addr, self.biz, self.messages = [], [], []
         self.seen = set()
         self.property_checks = {}
+        self.review_revisions = {}
         self.times = {}
         self.jobs = queue.Queue()
         self.upload_count = 0
@@ -393,14 +395,19 @@ class Case:
                 if len(proof)<5:
                     raise ValueError("Describe what links the visible camera to this address.")
             tag = next((a for a in self.addr if a["address"]==address),{})
+            revision = uid()
+            self.review_revisions[det["id"]] = revision
+        # Finish the optional public-record comparison before publishing a
+        # decision. A report opened concurrently must not miss a mismatch.
+        result = self.verify_property(address) if state == "confirmed" and tag else None
+        with self.lock:
+            if self.cancel.is_set() or self.review_revisions.get(det["id"]) != revision:
+                raise ValueError("This decision was superseded. Refresh the review.")
             det.pop("property_check",None)
             det.update(status=state, address=address, proof=proof, address_source=tag.get("source","Reviewer"),
                        address_url=clean_url(tag.get("source_url")))
-        if state == "confirmed" and tag:
-            result = self.verify_property(address)
-            with self.lock:
-                if det["status"] == state and det["address"] == address:
-                    det["property_check"] = result
+            if result is not None:
+                det["property_check"] = result
 
     def snapshot(self):
         with self.lock:

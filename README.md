@@ -48,3 +48,9 @@ All four start in dry-run mode. They are separate commands so an interactive sea
 - Use [Daytona](DAYTONA.md) to rehearse an isolated public-fixture evaluation. The default command `python daytona_check.py` previews the pinned files and limits. It cannot run the private demo case.
 
 No credentials, raw case data or Google Places responses belong in the issue tracker or sponsor tools.
+
+### Detector variants and independent evaluation
+
+Use `python app.py --model detail` for an optional higher-resolution pass with the same OWLv2 weights. It can add false proposals. Use `--model crosscheck` after installing both OWLv2 and [YOLOE](DETECTOR.md) to screen proposals for competing fixtures, or `--model yolo` for YOLOE alone. Those two optional modes require separate weights and carry YOLOE's AGPL-3.0 considerations. Keep the default when setting up the demo quickly.
+
+Compare modes locally with `python evaluate.py --set challenge --model owl`, changing the last argument to `detail`, `yolo` or `crosscheck`. The [daylight photos](challenge/README.md) are separate from the [first independent set](holdout/README.md). Always separate automatic proposals, accepted boxes and manual additions in your results.

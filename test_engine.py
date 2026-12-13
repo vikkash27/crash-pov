@@ -61,3 +61,21 @@ class CaseReview(TestCase):
         self.run_case.cancel.set()
         with self.assertRaises(ValueError):
             self.run_case.verify_property(self.addr)
+
+    def test_only_publish_with_complete_comparison(self):
+        run = self.run_case
+        def during_lookup(address):
+            self.assertEqual(run.snapshot()["counts"]["confirmed"], 0)
+            return {"status":"no_exact_match"}
+        with patch("westkite.check", side_effect=during_lookup):
+            run.decide(self.info)
+        self.assertIn("No exact West Kite match", report.render(run.snapshot(),run.images))
+
+    def test_rejection_during_lookup_takes_precedence(self):
+        run = self.run_case
+        def reject(address):
+            run.decide(self.info | {"status":"rejected"})
+            return {"status":"no_exact_match"}
+        with patch("westkite.check",side_effect=reject), self.assertRaises(ValueError):
+            run.decide(self.info)
+        self.assertEqual(run.snapshot()["counts"]["rejected"],1)

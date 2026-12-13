@@ -7,7 +7,7 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
-from engine import ROOT, Engine, load_upload
+from engine import ROOT, Engine, load_upload, DETECTORS
 import report
 import public_sources
 
@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     arg = argparse.ArgumentParser(description="Sightline • local camera evidence review")
     arg.add_argument("--port",type=int,default=8765)
-    arg.add_argument("--model",choices=("owl","yolo","manual"),default="owl")
+    arg.add_argument("--model",choices=(*DETECTORS,"manual"),default="owl")
     arg.add_argument("--views",type=int,default=10,help="KartaView limit, plus up to four Commons images")
     arg.add_argument("--no-places",action="store_true",help="Avoid all billable contact requests")
     opts=arg.parse_args()

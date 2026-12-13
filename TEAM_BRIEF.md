@@ -63,3 +63,20 @@ Run `python evaluate.py --set holdout` after initial model setup. Use `--model y
 - **Tavily is the first enrichment experiment.** Use [Search](https://docs.tavily.com/documentation/api-reference/endpoint/search) and [Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) on an independently identified public storefront. Verify the branch number on its official page before presenting contact data. [Linkup](https://docs.linkup.so/pages/documentation/endpoints/search/reference) or [Parallel](https://docs.parallel.ai/search/search-quickstart) can check ambiguous cases. Compare them on the same missing-contact examples. Never submit private notes, home addresses or Google results.
 - **Daytona is optional.** Its [isolated sandboxes](https://www.daytona.io/docs/en/sandboxes/) can reproduce a clean evaluation without exposing the local environment. Keep the live demo local. Reserve external test runs for public fixtures.
 - **Traffic agencies publish different things.** [NYC DOT](https://www.nyc.gov/html/dot/html/motorist/atis.shtml) publishes refreshed stills and [Caltrans](https://cwwp2.dot.ca.gov/documentation/cctv/cctv.htm) links live cameras. Neither archives recordings. [Iowa DOT](https://iowadot.gov/travel-tools/iowa-511/traffic-camera-video-requests) generally retains supported recordings for seven days. Open the public directory separately. A public feed does not prove a particular crash was captured.
+
+## Build update · 10:24 GMT
+
+The browser rehearsal went from the Los Angeles practice search to one reviewer-confirmed historical example. The crop, full frame, matching public address record, date and licence appeared together. The [city hotel list](https://cityclerk.lacity.org/onlinedocs/2011/11-0378_rpt_clk_02-24-11.pdf#page=51) supports the sign-to-address match. The image dates from 2013 and overlaps calibration. The other two proposals remained pending. An initial preview could appear before the property check finished. The updated backend publishes the full decision in one step.
+
+All four detectors then ran on a separate [six-photo daylight set](challenge/README.md). Six visible camera housings were 13–28 pixels wide. Each row uses the same images and one-to-one IoU ≥ 0.50. Three images come from one series. No manual additions or failed photos.
+
+| Mode | Matched / labelled | Unmatched proposals | Negative images triggering / 2 | Elapsed |
+|---|---:|---:|---:|---:|
+| Default OWLv2 | 4/6 | 3 | 1/2 | 5.86 s |
+| Detail pass | 4/6 | 6 | 2/2 | 17.90 s |
+| OWLv2 + YOLOE cross-check | 4/6 | 2 | 1/2 | 6.46 s |
+| YOLOE | 4/6 | 5 | 1/2 | 4.33 s |
+
+Keep the single-download OWLv2 default. The optional cross-check withheld one additional false proposal on this second test and needs both model downloads. On the first four-photo set the detail pass raised matches from 2/5 to 3/5 with one extra box. The cross-check tied the default at 2/5 with no extra boxes. Neither test measures the availability of street photos for an arbitrary address.
+
+**Next steps** — UI can add a link to `/public-sources` without changing the report. Data can compare [Tavily and Linkup](WEB_SOURCES.md) on incomplete business records sourced independently of Google. Infra can reproduce the comparison with `python evaluate.py --set challenge --model crosscheck` after both installations. [Daytona](DAYTONA.md) and the website tools were tested with mocks and dry runs only.
