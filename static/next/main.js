@@ -97,7 +97,7 @@ async function loadScene() {
     scene = mod.createScene($('scene'), { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }) || nullScene;
     setMode(mode, false);
     sync();
-    route(); // remount so the view subscribes to the real scene
+
   } catch (e) { console.warn('Scene unavailable, continuing without it.', e); }
 }
 
@@ -115,7 +115,12 @@ async function boot() {
   if (store.state && store.state.running) store.poll();
   setMode(store.point() ? 'street' : 'earth', false);
   sync();
+  await loadScene();
   await route();
-  loadScene();
+  const resume = () => store.refresh().catch(() => {});
+  addEventListener('pageshow', event => { if (event.persisted) resume(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resume();
+  });
 }
 boot();

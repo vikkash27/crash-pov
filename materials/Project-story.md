@@ -1,32 +1,36 @@
 ## Inspiration
 
-A crash happens at an intersection. A law firm needs to know which door to knock on before a camera owner overwrites the recording. A business directory gets you part of the way. It misses the camera above the side entrance, the apartment across the street and the building with no shopfront.
+A crash happens outside a row of shops. A case manager has one immediate question. **Where should we send a preservation letter before the footage is overwritten?**
 
-Swans brought us that gap. We built SightLine around one question. Given a pin on a map, where should the team ask for footage first?
+Swans already automates the nearby business search for a US personal injury firm. The missing step is finding visible cameras, including those on homes or premises that never appear in a business directory. We built SightLine to add that step to the workflow.
 
 ## What we built
 
-Paste a US latitude and longitude. SightLine produces two separate lists.
+Enter one US crash coordinate. SightLine produces two lists for the same case.
 
-* **Nearby businesses** with names, postal addresses, phone numbers and websites or email addresses where available. Incomplete entries are flagged.
-* **Premises with a visible camera** with a postal address, the source photograph and a close-up. A reviewer must confirm the fixture and check the address before it enters the printable report.
+1. **Nearby businesses.** Search roughly 100 metres around the crash for names, postal addresses, phone numbers and websites. Missing fields stay visible.
+2. **Premises with a visible camera.** Compare a proposed camera crop with the original street photo. Check the building number and address source. Only a reviewer-confirmed finding with a postal address, evidence image and explanation goes into the camera report.
 
-The distinction matters. The closest shop might occupy the wrong building. A camera visible in an old photograph might no longer be there. The report gives the reviewer a lead to pursue and a way to check it.
+The reviewer can mark a camera the model missed. The team can then print the findings, see which streets still need checking and decide where to send preservation requests. SightLine sends no letters and contacts nobody.
 
-## How it works
+## How we built it
 
-A Python service searches for nearby businesses and address records while it collects credited street photographs from KartaView and Wikimedia Commons. OWLv2 runs locally through ONNX Runtime and proposes areas to inspect. A second pass examines smaller regions where distant cameras can disappear when a whole photograph is resized.
+A Python service gathers public street imagery and address records. OWLv2 runs locally and a second pass inspects small fixtures. The browser links each proposal to the original pixels, date and source. We keep the photographer’s position separate from the address of the building in view.
 
-Reviewers can compare the crop with the full image, reject a false alarm or draw a box around a missed camera. They can also inspect which directions have no useful photographs. Street View and 3D maps provide location context separately. The workflow stops before anyone contacts a property owner.
+Atlas brings the search, business list and photo review together. MapLibre and Three.js show mapped roads and buildings. A separate replay illustrates possible vehicle paths so an investigator can consider additional viewpoints. The paths are assumptions and stay out of the evidence report.
 
-## What we tested and learned
+## What we learned
 
-We ran the five practice locations supplied by Swans. In an initial pass, 75 of 104 business listings had all requested fields. Completeness still leaves the branch and contact details to check.
+At one location the model flagged a light. A reviewer found a dome camera in another photo. A nearby address alone would have put the wrong building on the letter. That changed our design. Reviewers need to see the source, correct the selection and explain the address match.
 
-In a separate detailed review, our team rejected all 19 model suggestions. Reviewers found two cameras manually and checked both premises addresses. Two locations in that run had no usable street photography. We kept those gaps visible.
+Across five Swans examples, the first search returned **104 business listings**. **75** included a postal address, phone and website. We measured field completeness, not independent verification of every branch.
 
-That result changed our priorities. A reviewer needs to find what the model missed just as easily as they can dismiss a bad suggestion. We added manual marking, crop refinement and a way to inspect the source behind each finding.
+In a separate detailed review of the five sites, reviewers accepted **0 of 19 automatic proposals** and manually identified **two camera premises**. Two sites lacked usable imagery in that run. A missing photo leaves an open question.
 
-## What comes next
+On a separate public-photo test, a second look raised detection from **6 to 7 of 11 labelled cameras**, with three unmatched proposals in both runs. We simulated case groups with up to three second looks per group and mocked text recognition. We have yet to demonstrate that improvement on the Swans sites.
 
-We want to compare SightLine with a manual search on new locations, measuring time to the first correctly addressed camera lead, missed cameras and false alarms. A visible camera alone cannot tell us whether it recorded a particular crash or whether footage still exists.
+## A pilot with Swans
+
+We would connect the camera review to Swans’ existing business list and run it alongside a case manager on fresh cases. We would measure time to the first correctly addressed camera lead, percentage of leads accepted, and cameras missed. The firm would keep final approval over every letter. Only the premises can confirm whether a recording exists.
+
+[View the demo and image credits](https://github.com/vikkash27/crash-pov/tree/main/materials). The demo uses public photos, simulated search responses and fictional contact and report details.

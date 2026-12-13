@@ -54,15 +54,15 @@ Routes below are relative to `/api/`. Every POST needs `run_id: state.id`. Captu
 | Incident sources | GET `incident-sources?state=XX` with a two-letter code. Omit `state` for an approximate offline hint. Offer a manual override from `states`, show the returned `state` and list each entry in `sources` with `agency`, `kind`, `url` and `limit`. Verify jurisdiction independently. |
 | Decide | POST `review` with `frame_id`, `detection_id` and `status` of `pending`, `rejected` or `confirmed`. Confirmation requires live mode, human verification of the visible fixture, complete US postal `address` and specific matching `proof` (5–500 characters). |
 | Add licensed photo | POST `upload` with `image` as JPEG/PNG data URL, `source_url`, `credit`, `license` and optional ISO `date`. Maximum 10 MiB decoded file and 25 megapixels. |
-| Private photo references | On explicit download in live mode, POST `manifest` with only `run_id`. Save the JSON locally. Eligible KartaView and Commons `photos` include attribution, review dispositions and pixel boxes. Source links can reveal the site. Keep the export private. |
+| Private photo references | On explicit download in live mode, GET `/api/manifest?run_id=…`. Save the JSON locally. Eligible KartaView and Commons `images` include attribution and file checksums. Source links can reveal the site. Keep the export private. |
 
-In the manifest, `served_jpeg_sha256` identifies only the served JPEG bytes. It cannot establish source authenticity. Capture dates describe the photos and may differ from the incident date.
+In the manifest, `images[].sha256` identifies only the served JPEG bytes. It cannot establish source authenticity. Capture dates describe the photos and may differ from the incident date.
 
 ## Keep the companion pages
 
 - **Viewpoints** `/views?run=…&frame=…` and **Photo tour** `/tour?run=…&frame=…` return to `/?run=…&frame=…`. Select the frame only if both IDs match the current state. The tour orders inspection stops by compass.
 - **Coverage** `/zones`, **Leads** `/leads`, **Public sources** `/public-sources`, **Briefing** `/recap?run=…` and **Replay** `/replay` use existing standalone pages. Keep illustrative replay separate from evidence.
 - **Street & 3D** `/immersive?run=…` opens as a full page with its own security policy. Leave provider loading and fallback links there. The single-image option uses the terminal pairing code. Interactive Google views require a separate restricted browser key visible by design. Never bundle server keys, persist the code or copy Google imagery into analysis, uploads, reports or video. Viewpoints and live maps can send the location to external providers. Preserve the [privacy notice](VIEWER.md) and [key restrictions](README.md#street-views-3d-and-photo-routes).
-- **Report** opens the live HTML link from `reportUrl(state.id)`. Use `reportable_premises` from GET `summary?run_id=…` for its count of distinct eligible addresses. This can be lower than `premises_confirmed` when photos or marks fail evidence checks. Neither a visible fixture nor an AI opinion proves recording. Save before replacing the case.
+- **Report** opens the live HTML link from `reportUrl(state.id)`. Use `premises_reportable` from GET `summary?run_id=…` for its count of distinct eligible addresses. This can be lower than `premises_confirmed` when photos or marks fail evidence checks. Neither a visible fixture nor an AI opinion proves recording. Save before replacing the case.
 
 Smoke-test at desktop and 390 px widths. Mark a sample, reopen it, check that confirmation stays unavailable, then verify that replacing the case invalidates old links. Use a public substitute for live checks and leave optional paid actions untouched.

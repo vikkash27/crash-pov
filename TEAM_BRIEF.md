@@ -11,11 +11,11 @@
 [UI #9](https://github.com/vikkash27/crash-pov/issues/9) · `ui/review` · Own `static/` and browser checks. Start with `python app.py --model manual --no-places` after setup.
 
 - [x] Compare an original and crop, distinguish manual marks from model proposals and print only confirmed evidence. A second search cleared the previous results and invalidated the old report.
-- [x] **Replay** `/replay` illustrates assumptions in a synthetic intersection. Keep it out of evidence.
+- [x] **Replay** `/replay` illustrates assumed vehicle movements on mapped roads, with a prepared offline Manhattan example. Keep it out of evidence.
 - [x] **Street context** `/views` and `/immersive` show viewpoints, maps and orientation imagery. Use `/zones` for coverage and `/leads` for public sources. Street View stays out of reports and exports.
 - [x] **Briefing** `/recap?run=…` presents credited photographs from the current live run. A sample recap exported at 29 seconds. Label it as a photo recap, never incident footage.
 - [x] **Refine crop** opens a movable selection with pixel controls. Saving adds a pending manual mark and keeps the original. Verified in Chromium. Reject the original separately when appropriate.
-- [x] **Street & 3D** offers individual Google views, interactive panoramas and a 12-second 3D orbit. A real static call succeeded. Interactive mode requires a separate browser key and has mock coverage only. [Setup](README.md#street-views-3d-and-photo-routes).
+- [x] **Street & 3D** offers individual Google views, interactive panoramas and a 12-second 3D orbit. A real static call succeeded. Interactive mode requires a separate browser key and is a separate reference view. [Setup](README.md#street-views-3d-and-photo-routes).
 - [x] **Viewpoints → Photo tour** `/tour` orders inspection stops by compass and offers private GeoJSON. It cannot establish the driver’s route.
 
 ## 2 · Data and enrichment

@@ -1,15 +1,14 @@
-# SightLine · submission materials
+# SightLine · Find the footage
 
-![SightLine illustrated cover](brand/SightLine-Crossing.png)
+[Watch or download the 51-second walkthrough](https://raw.githubusercontent.com/vikkash27/crash-pov/main/materials/SightLine-Demo.mp4) · [Read the project story](Project-story.md) · [Run the app](../README.md#demo)
 
-**Client Challenge · Find the footage · Swans**
+Enter a crash coordinate, check nearby businesses, inspect a camera in a public street photograph and review the printable report. The recording demonstrates the interface with simulated provider responses, fictional business records and a simulated approval and mailing address. It includes a separate Manhattan replay of assumed paths. No incident recording is shown.
 
-SightLine maps possible crash paths, flags cameras in street photos and helps legal teams verify which premises to contact before footage disappears.
+![SightLine camera review](gallery/evidence.png)
 
-- [Project story](Project-story.md) includes test results and limitations.
-- [App thumbnail](brand/SightLine-Devpost-Thumbnail.png) and [illustrated alternative](brand/SightLine-Crossing.png) are 3∶2 and under 5 MB. The crossing is generated concept art.
-- [Vector mark](brand/SightLine-Mark.svg) · [Vector wordmark](brand/SightLine-Wordmark.svg) · [Transparent mark](brand/SightLine-Mark.png) · [Transparent wordmark](brand/SightLine-Wordmark.png)
-- [Camera review](gallery/01-camera-review.png) and [coverage](gallery/02-coverage.png) are public sample screenshots from the classic interface. Include the [image credits](Credits.md).
-- [Interface handoff](https://github.com/vikkash27/crash-pov/issues/9) · [Mapped reconstruction work](https://github.com/vikkash27/crash-pov/issues/18)
+## Demo gallery
+[Atlas](gallery/atlas.png) · [Example businesses](gallery/businesses.png) · [Source image](gallery/evidence.png) · [Mapped 3D](gallery/mapped.png) · [Replay](gallery/replay.png) · [Example report](gallery/report.png)
 
-Use public samples for the demo. Keep client material, exact locations, contact lists and access links out of published assets. Wait for the team's new interface before recording. A replay illustrates assumptions about a crossing. Only an original source can support a visible camera finding.
+[Thumbnail](brand/SightLine-Devpost-Thumbnail.png) · [Alternative illustration](brand/SightLine-Crossing.png) · [Vector mark](brand/SightLine-Mark.svg) · [Wordmark](brand/SightLine-Wordmark.svg) · [Credits and licences](Credits.md)
+
+For the Swans Client Challenge. The case team reviews each finding before sending a preservation request. SightLine sends no outreach.

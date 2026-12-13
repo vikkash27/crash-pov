@@ -204,3 +204,13 @@
   body .top:has(#vp-open:not([hidden])) .brand{font-size:0;gap:0;padding:7px 3px}
   body .top:has(#vp-open:not([hidden])) .mark{display:block}
 }
+
+@media(min-width:900px) and (max-width:1320px){
+  .top{gap:9px;padding-inline:14px}
+  .top .tabs{margin-left:6px}
+  .top .tabs a,.top .btn{padding-inline:9px}
+  .top .client{display:none}
+}
+.top .tabs{min-width:0;overflow-x:auto;scrollbar-width:thin}
+.top .tabs a{flex-shrink:0}
+.top #caseReplay{color:var(--accent)}

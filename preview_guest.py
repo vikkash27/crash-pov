@@ -53,7 +53,7 @@ def _page(path, html):
     # A signed preview can carry a bearer credential in its hostname. Even
     # viewer pages must keep the referrer private and use only local resources.
     html = html.replace('name="referrer" content="strict-origin"', 'name="referrer" content="no-referrer"')
-    return re.sub(r'<a\b[^>]*href="/(?:zones|immersive|replay)"[^>]*>[^<]*</a>', '', html)
+    return re.sub(r'<a\b[^>]*href="/(?:zones|immersive|replay|static/next/index\.html)"[^>]*>[^<]*</a>', '', html)
 
 
 class Handler(app.Handler):

@@ -76,7 +76,10 @@ class CompanionRoutes(TestCase):
         self.assertTrue(routes.get(handler, "/api/incident-sources", self.engine))
         result = handler.send.call_args.args[0]
         self.assertEqual(result["state"], "TX")
-        self.assertEqual(len(result["states"]), 51)
+        # All states, DC and the four additional jurisdictions in the FHWA directory.
+        self.assertEqual(result["states"], sorted(routes.agencies.DIRECTORY))
+        self.assertEqual(len(set(result["states"]) - {"PR", "GU", "MP", "VI"}), 51)
+        self.assertTrue({"DC", "PR", "GU", "MP", "VI"}.issubset(result["states"]))
         self.assertGreater(len(result["sources"]), 3)
         self.assertNotIn("lat", result)
         self.assertNotIn("lng", result)

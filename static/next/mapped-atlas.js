@@ -10,6 +10,7 @@ function pointOf(record) {
 function renderPhotos(session, frames) {
   const { panel, city, lib, id } = session;
   const rows = panel.querySelector('.ma-photos');
+  if (session.sampleId != null) frames = frames.filter(frame => frame.id === session.sampleId);
   const photos = frames.map(frame => ({
     id: frame.id, point: pointOf(frame), source: frame.source, date: frame.date,
   })).filter(f => f.point && f.id != null);
@@ -28,7 +29,7 @@ function renderPhotos(session, frames) {
     if (!places.has(key)) places.set(key, { position: [lng, lat], photos: [] });
     places.get(key).photos.push(photo);
   }
-  panel.querySelector('.ma-count').textContent = photos.length
+  panel.querySelector('.ma-count').textContent = session.sampleId != null ? 'Photo location' : photos.length
     ? photos.length + (photos.length === 1 ? ' photo' : ' photos') + ' · ' +
       places.size + (places.size === 1 ? ' position' : ' positions')
     : 'No photos with GPS';
@@ -72,7 +73,7 @@ export function installMap(store) {
   if (!view) return;
   const launch = el(`<span class="ma-launch">
     <span id="ma-notice">Loading shares the map area with OpenFreeMap.</span>
-    <button class="btn" type="button" aria-describedby="ma-notice">Mapped 3D</button>
+    <button class="btn accent" id="ma-open" type="button" aria-describedby="ma-notice">Mapped 3D</button>
   </span>`);
   const button = launch.querySelector('button');
   let session = null;
@@ -91,19 +92,22 @@ export function installMap(store) {
 
   function current() {
     const state = store.state;
-    const point = state?.mode === 'live' && state.id && pointOf(state);
     const atlas = view.querySelector('.atlas[data-state="street"]');
-    if (!point || !atlas || document.body.dataset.mode !== 'street') return null;
-    return { atlas, point, id:state.id };
+    if (!state?.id || !atlas || !['live','sample'].includes(state.mode)) return null;
+    const sample = state.mode === 'sample';
+    const frame = sample && (state.frames.find(f => f.id === store.selected.frame && pointOf(f)) ||
+      state.frames.find(f => f.id != null && pointOf(f)));
+    const point = pointOf(sample ? frame : state);
+    return point ? { atlas, point, id:state.id, sampleId:frame?.id } : null;
   }
 
   function sync() {
     const next = current();
     if (session && (!next || session.atlas !== next.atlas || session.id !== next.id ||
-        session.point.lat !== next.point.lat || session.point.lng !== next.point.lng)) close();
-    const host = next?.atlas.querySelector('.a-note');
+        session.sampleId !== next.sampleId || session.point.lat !== next.point.lat || session.point.lng !== next.point.lng)) close();
+    const host = next?.atlas.querySelector('.a-tools');
     if (!host) { launch.remove(); return; }
-    if (launch.parentElement !== host) host.append(launch);
+    if (launch.parentElement !== host) host.prepend(launch);
     if (session?.city) renderPhotos(session,store.frames());
   }
 
@@ -127,6 +131,12 @@ export function installMap(store) {
       </section>
     </section>`);
     const root = panel.querySelector('.ma-root');
+    if (next.sampleId != null) {
+      panel.classList.add('ma-sample');
+      panel.querySelector('.ma-count').textContent = 'Photo location';
+      panel.querySelector('.ma-intro p:nth-child(2)').textContent =
+        'This point marks the sample photographer’s position. Camera locations and building heights are unverified.';
+    }
     const status = panel.querySelector('.ma-status');
     const reset = panel.querySelector('.ma-reset');
     const dismiss = panel.querySelector('.ma-close');

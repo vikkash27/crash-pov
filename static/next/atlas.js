@@ -13,6 +13,9 @@ const STAGES = [['imagery', 'Street imagery'], ['detection', 'Camera detection']
 const CAM = '<svg class="a-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4.5" width="9" height="7" rx="1.5"/><path d="M10.5 7.2l4-2v5.6l-4-2"/></svg>';
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
 const ROWS = 6;
+// Keep the landing choice for this document only. Returning from Evidence
+// should show the sample results without forcing another search.
+let firstAtlas = true;
 
 export function parseCoordinate(text) {
   const parts = String(text || '').trim().split(/\s*,\s*|\s+/).filter(Boolean);
@@ -38,7 +41,9 @@ export function mount(root, ctx) {
   wrap.className = 'atlas';
   root.append(wrap);
 
-  let view = null, forced = false, busy = false, tab = null;
+  let landing = firstAtlas && store.state?.mode === 'sample';
+  firstAtlas = false;
+  let view = null, forced = false, busy = false, tab = null, mounted = true;
   const open = { biz: false, cam: false };
   let last = {}, parts = null;
   let dets = new Map();
@@ -47,7 +52,7 @@ export function mount(root, ctx) {
 
   // ---------- state 1: search form ----------
   function buildForm() {
-    const s = store.state, hasResults = !!store.point();
+    const s = store.state, hasResults = !landing && !!store.point();
     const value = s && s.mode === 'live' && isFinite(s.lat) && isFinite(s.lng) ? `${s.lat}, ${s.lng}` : '';
     wrap.dataset.state = 'form';
     wrap.innerHTML = `
@@ -76,8 +81,22 @@ export function mount(root, ctx) {
     if (busy) return;
     setError(''); setBusy(true);
     try {
+      // All tabs share one case. Recheck before either replacement action.
+      const previous = store.state?.id;
+      await store.refresh();
+      if (!mounted) return;
+      if (!store.state || store.state.id !== previous) {
+        throw new Error('The active case changed. Check the current results before starting another search.');
+      }
+      if (store.state.mode === 'live' && !window.confirm(
+        'Replace the current live case in all tabs? This clears its review decisions and invalidates its report. Cancel to save the report first.'
+      )) {
+        setBusy(false);
+        return;
+      }
       await action();
-      forced = false; busy = false;
+      if (!mounted) return;
+      landing = false; forced = false; busy = false;
       render();
       try { Promise.resolve(ctx.flyIn()).catch(e => console.warn(e)); } catch (e) { console.warn(e); }
     } catch (e) {
@@ -301,7 +320,8 @@ export function mount(root, ctx) {
 
   // ---------- render and events ----------
   function render() {
-    const form = forced || !store.point();
+    if (store.state?.mode === 'live') landing = false;
+    const form = landing || forced || !store.point();
     if (form) {
       if (view !== 'form') {
         view = 'form'; parts = null; pins.clear(); pinSig = '';
@@ -342,6 +362,7 @@ export function mount(root, ctx) {
   render();
 
   return () => {
+    mounted = false;
     try { offStore(); } catch (e) {}
     try { if (typeof offFrame === 'function') offFrame(); } catch (e) {}
     removeEventListener('resize', measure);
