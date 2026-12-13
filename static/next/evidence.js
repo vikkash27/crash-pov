@@ -1,6 +1,8 @@
 // #evidence: contact sheet of camera proposals. #evidence/<detection id>: viewfinder review.
 // Reads through store only. The one write here is Reject, which mirrors the classic review request.
 import { esc, el, day, crop, statusPill } from './ui.js';
+import { draftsFor, proposalAddress, reviewAll, pendingLeads } from './address-drafts.js';
+import { openLeadSheet } from './lead-sheet.js';
 
 const FILTERS = [['all', 'All'], ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['rejected', 'Rejected']];
 const SORTS = [['score', 'Confidence'], ['date', 'Photo date']];
@@ -26,13 +28,17 @@ export function mount(root, ctx, args) {
 
 function sheet(root, ctx, preselect) {
   const { store } = ctx;
+  const drafts = draftsFor(store);
+  let reviewing = false, notice = '', lastRun = store.state?.id;
   let filter = 'all', sort = 'score', busy = false, error = '', gridKey = '', barKey = '', shellFor = '';
   let visible = [];
 
   const node = el('<section class="sheet" aria-label="Camera proposals"></section>');
   root.append(node);
 
-  const all = () => store.proposals().map((p, i) => ({ ...p, n: i + 1 }));
+  const all = () => store.proposals().map((p, i) => ({
+    ...p, n: i + 1, display: proposalAddress(store.state, p, drafts.get(p.id))
+  }));
   const selectedId = () => idOf(store.selected.detection);
   const pick = p => store.select({ frame: p ? p.frame.id : null, detection: p ? p.id : null });
   const open = p => ctx.go('evidence/' + encodeURIComponent(p.id));
@@ -71,7 +77,12 @@ function sheet(root, ctx, preselect) {
           <span class="eyebrow">Sort</span>
           ${SORTS.map(([k, label]) => `<button type="button" data-sort="${k}">${label}</button>`).join('')}
         </div>
+        <div class="sheet-bulk" hidden>
+          <button type="button" class="btn" data-act="print-leads" hidden>Print unverified leads</button>
+          <button type="button" class="btn accent" data-act="review-all" title="Use the first ranked public address for each pending proposal without a draft or photo-number match. All leads stay unverified. No cameras are confirmed.">Review all</button>
+        </div>
       </div>
+      <p class="sheet-notice" role="status"></p>
       <div class="sheet-grid" role="listbox" aria-label="Camera proposals"></div>
       <p class="sheet-none" hidden></p>
     </div>
@@ -79,13 +90,34 @@ function sheet(root, ctx, preselect) {
     shellFor = 'list';
     for (const b of node.querySelectorAll('[data-filter]')) b.onclick = () => { filter = b.dataset.filter; render(); };
     for (const b of node.querySelectorAll('[data-sort]')) b.onclick = () => { sort = b.dataset.sort; render(); };
+    node.querySelector('[data-act="review-all"]').onclick = async () => {
+      if (reviewing || store.state?.mode !== 'live') return;
+      const run = store.state.id;
+      reviewing = true; notice = ''; render();
+      try {
+        const n = await reviewAll(store, () => node.isConnected);
+        if (store.state?.id !== run) return;
+        notice = n ? `${n} unverified ${n === 1 ? 'lead' : 'leads'} added from the first ranked address per photo. Check each building before confirmation.`
+          : 'No new leads. Existing drafts and photo matches were kept. Check any unmatched buildings manually.';
+      } finally {
+        reviewing = false;
+        if (node.isConnected) render();
+      }
+    };
+    node.querySelector('[data-act="print-leads"]').onclick = () => {
+      if (!openLeadSheet(store.state, pendingLeads(store))) {
+        notice = 'Could not open the lead sheet. Check your pending addresses and allow pop-ups for this page.';
+        render();
+      }
+    };
   }
 
   function card(p, selected) {
     const c = el(`<article class="sheet-card" role="option" data-id="${esc(p.id)}" aria-selected="${selected}" tabindex="${selected ? 0 : -1}">
       <div class="sheet-shot"><span class="mono sheet-idx">${pad2(p.n)}</span><span class="mono sheet-score">${esc(pct(p.score))}</span></div>
       <div class="sheet-body">
-        <div class="sheet-addr${p.address ? '' : ' unset'}">${p.address ? esc(p.address) : 'Address not set'}</div>
+        ${p.display.label ? `<div class="eyebrow sheet-hint">${esc(p.display.label)}</div>` : ''}
+        <div class="sheet-addr${p.address || p.display.label ? '' : ' unset'}">${esc(p.display.text)}</div>
         <div class="sheet-meta">${statusPill(p.status)}<span class="grow"></span><span class="mono">${esc([year(p.frame), p.frame.source].filter(Boolean).join(' · '))}</span></div>
       </div></article>`);
     c.querySelector('.sheet-shot').prepend(crop(p.frame, p.box));
@@ -98,7 +130,7 @@ function sheet(root, ctx, preselect) {
   function bar(p) {
     const box = node.querySelector('.sheet-bar');
     if (!box) return;
-    const key = p ? JSON.stringify([p.id, p.status, p.address, p.n, busy, error]) : '';
+    const key = p ? JSON.stringify([p.id, p.status, p.display, p.n, busy, error]) : '';
     if (key === barKey) return;
     barKey = key;
     const hadFocus = box.contains(document.activeElement);
@@ -109,8 +141,8 @@ function sheet(root, ctx, preselect) {
     const inner = el(`<div class="sheet-bar-in">
       <div class="sheet-thumb"></div>
       <div class="sheet-sel">
-        <div class="eyebrow">${pad2(p.n)} · ${esc(p.label || 'Camera proposal')}</div>
-        <div class="sheet-sel-addr">${p.address ? esc(p.address) : 'Address not set'}</div>
+        <div class="eyebrow">${pad2(p.n)} · ${esc(p.label || 'Camera proposal')}${p.display.label ? ' · ' + esc(p.display.label) : ''}</div>
+        <div class="sheet-sel-addr">${esc(p.display.text)}</div>
         <div class="sheet-sel-src">${esc([p.frame.source, day(p.frame.date)].filter(Boolean).join(' · '))}</div>
       </div>
       <span class="grow"></span>
@@ -146,6 +178,16 @@ function sheet(root, ctx, preselect) {
 
     const count = k => (k === 'all' ? list.length : list.filter(p => p.status === k).length);
     const reviewed = list.length - count('pending');
+    if (s.id !== lastRun) { lastRun = s.id; notice = ''; }
+    const bulk = node.querySelector('.sheet-bulk');
+    bulk.hidden = s.mode !== 'live' || reviewed === list.length;
+    const review = bulk.querySelector('[data-act="review-all"]');
+    review.disabled = reviewing || busy;
+    review.textContent = reviewing ? 'Ranking addresses…' : 'Review all';
+    const print = bulk.querySelector('[data-act="print-leads"]');
+    print.hidden = !pendingLeads(store).length;
+    print.disabled = reviewing || busy;
+    node.querySelector('.sheet-notice').textContent = bulk.hidden ? '' : notice;
     node.querySelector('[data-k="reviewed"]').textContent = `${reviewed} of ${list.length} reviewed`;
     const meter = node.querySelector('.sheet-meter');
     meter.setAttribute('aria-valuemax', list.length); meter.setAttribute('aria-valuenow', reviewed);
@@ -159,7 +201,7 @@ function sheet(root, ctx, preselect) {
     visible = list.filter(p => filter === 'all' || p.status === filter);
     if (sort === 'date') visible.sort((a, b) => String(b.frame.date || '').localeCompare(String(a.frame.date || '')) || a.n - b.n);
 
-    const key = JSON.stringify([s.id, filter, sort, visible.map(p => [p.id, p.status, p.address, p.score, p.n, p.box])]);
+    const key = JSON.stringify([s.id, filter, sort, visible.map(p => [p.id, p.status, p.display, p.score, p.n, p.box])]);
     const grid = node.querySelector('.sheet-grid'), none = node.querySelector('.sheet-none');
     if (key !== gridKey) {
       gridKey = key;
@@ -178,9 +220,11 @@ function sheet(root, ctx, preselect) {
     if (busy || !p || p.status !== 'pending' || !store.state) return;
     busy = true; error = ''; render();
     const at = visible.findIndex(v => v.id === p.id);
+    const run = store.state.id;
     try {
       // Same body as decide('rejected') in static/app.js: POST /api/review.
-      await store.api('review', { run_id: store.state.id, frame_id: p.frame.id, detection_id: p.id, status: 'rejected', address: '', proof: '' });
+      await store.api('review', { run_id: run, frame_id: p.frame.id, detection_id: p.id, status: 'rejected', address: '', proof: '' });
+      if (store.state?.id === run) drafts.delete(p.id);
     } catch (e) {
       error = e && e.message ? e.message : 'Could not reject this proposal.';
     }

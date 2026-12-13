@@ -22,6 +22,11 @@
 .sheet .sheet-sort button{height:28px;padding:0 10px;border-radius:var(--r-s);color:var(--muted);font-size:13px}
 .sheet .sheet-sort button:hover{color:var(--text)}
 .sheet .sheet-sort button[aria-pressed="true"]{background:var(--panel-3);color:var(--text)}
+.sheet .sheet-bulk{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px}
+.sheet .sheet-bulk[hidden],.sheet .sheet-bulk [hidden],.sheet .sheet-notice:empty{display:none}
+.sheet .sheet-bulk button{font-size:13px}
+.sheet .sheet-notice{color:var(--muted);margin:-6px 0 16px;font-size:13px}
+.sheet .sheet-hint{color:var(--accent);margin-bottom:4px}
 
 .sheet .sheet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .sheet .sheet-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;cursor:pointer;
@@ -36,7 +41,7 @@
 .sheet .sheet-score{right:8px}
 .sheet .sheet-card[aria-selected="true"] .sheet-score{color:var(--accent)}
 .sheet .sheet-body{padding:14px 14px 12px}
-.sheet .sheet-addr{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .sheet-addr{font-size:15px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
 .sheet .sheet-addr.unset{color:var(--muted);font-weight:500}
 .sheet .sheet-meta{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);min-width:0}
 .sheet .sheet-meta .mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

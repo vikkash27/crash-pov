@@ -4,16 +4,9 @@
 // A reviewed photo-number match can be approved directly. Manual entries
 // still require an explicit match note and the reviewer's checkbox.
 import { addressMatch } from './address-match.js';
+import { draftsFor } from './address-drafts.js';
 import { esc, score, day, crop, statusPill } from './ui.js';
 
-// Drafts survive re-renders and remounts (every hash change remounts the view).
-const drafts = new Map();
-let draftRun = null;
-const draftOf = id => {
-  let d = drafts.get(id);
-  if (!d) { d = { address: '', proof: '', seen: false }; drafts.set(id, d); }
-  return d;
-};
 const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
 const link = (url, text) => (safeUrl(url)
   ? `<a href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text));
@@ -56,10 +49,16 @@ const SKELETON = `
 
 export function mount(root, ctx, args) {
   const store = ctx.store;
+  const drafts = draftsFor(store);
+  function draftOf(id) {
+    if (!drafts.has(id)) drafts.set(id, { address: '', proof: '' });
+    return drafts.get(id);
+  }
+  // A checkbox belongs to this review visit, never to a saved draft.
+  let seen = false;
   let run = store.state?.id;
   let id = (args && args[0]) || '';
   try { id = decodeURIComponent(id); } catch (e) { /* keep raw */ }
-  if (drafts.has(id)) drafts.get(id).seen = false; // the tick never carries over from an earlier visit
 
   const host = document.createElement('div');
   host.className = 'vf';
@@ -101,7 +100,6 @@ export function mount(root, ctx, args) {
     if (!alive) return;
     if (!store.state) return message('Loading', 'Loading proposals…');
     run ??= store.state.id;
-    if (draftRun !== store.state.id) { drafts.clear(); draftRun = store.state.id; }
     if (store.state.id !== run) return message('Search changed', 'Open a proposal from the current search.');
     resolve();
     if (!cur.frame) return message('Proposal not found', 'This proposal is not in the current search.');
@@ -326,7 +324,8 @@ export function mount(root, ctx, args) {
       return;
     }
 
-    const draft = draftOf(det.id), sc = score(det.score);
+    const draft = det.status === 'pending' ? draftOf(det.id) : null, sc = score(det.score);
+    if (!draft) seen = false;
     let html = `<div class="vf-head"><span class="eyebrow">Proposal <b>${idx + 1} / ${list.length}</b></span>${nav}</div>
       <div class="vf-title"><h2>${esc(det.label || 'Camera candidate')}</h2>${statusPill(det.status)}</div>
       <div class="vf-crop"></div>
@@ -362,7 +361,7 @@ export function mount(root, ctx, args) {
         <div class="vf-cands" role="group" aria-label="Nearby address records"></div>
         <label class="vf-label" for="vf-proof">How does the building match?</label>
         <input id="vf-proof" class="vf-input" data-f="proof" type="text" maxlength="500" autocomplete="off" placeholder="Name on canopy matches the city hotel list" value="${esc(draft.proof)}">
-        <label class="vf-check"><input type="checkbox" data-f="seen"${draft.seen ? ' checked' : ''}><span>I can see the camera and verify this address.</span></label>
+        <label class="vf-check"><input type="checkbox" data-f="seen"${seen ? ' checked' : ''}><span>I can see the camera and verify this address.</span></label>
       </div>`;
       dock += `<p class="vf-need" id="vf-need"></p>
         <div class="vf-actions">
@@ -441,15 +440,18 @@ export function mount(root, ctx, args) {
     const query = q('#vf-address')?.value.trim().toLowerCase() || '';
     const terms = query.split(/[ ,]+/).filter(Boolean);
     const rows = addr.rows.filter(r => r && r.complete && r.address);
-    const selected = rows.some(r => r.address.toLowerCase() === query);
-    top = rows.filter(r => selected || terms.every(t => r.address.toLowerCase().includes(t))).slice(0, 5);
+    const selected = rows.find(r => r.address.toLowerCase() === query);
+    top = selected ? [selected] : rows.filter(r => terms.every(t => r.address.toLowerCase().includes(t))).slice(0, 5);
     if (!top.length) {
       box.innerHTML = `<p class="vf-quiet">${addr.status === 'loading' || addr.status === 'idle' ? 'Looking up nearby addresses…'
         : addr.status === 'searching' ? 'Searching public address records…' : rows.length && query ? 'No matching record. You can enter a verified address.' : 'No address records near this photo'}</p>`;
       return;
     }
-    box.innerHTML = top.map((r, i) => `<button type="button" class="vf-cand" data-cand="${i}" data-f="cand${i}" aria-pressed="false" title="${esc(r.address + ' · ' + (r.source || 'Public record'))}">` +
+    const kind = drafts.get(cur.det.id)?.ranked ? 'First ranked address' : 'Selected address';
+    box.innerHTML = (selected ? `<div class="eyebrow" role="status">${kind} · Unverified</div>` : '') +
+      top.map((r, i) => `<button type="button" class="vf-cand" data-cand="${i}" data-f="cand${i}" aria-pressed="false" title="${esc(r.address + ' · ' + (r.source || 'Public record'))}">` +
       `<span>${esc(r.address)}</span><small class="mono">${Number.isFinite(r.distance) ? Math.round(r.distance) + ' m · ' : ''}${esc(brief(r.source))}</small></button>`).join('');
+    if (selected) box.insertAdjacentHTML('beforeend', '<button type="button" class="vf-custom" data-act="change-address">Choose another address</button>');
     markCands();
   }
   function markCands() {
@@ -464,7 +466,7 @@ export function mount(root, ctx, args) {
   function canConfirm() {
     const d = cur.det && cur.det.status === 'pending' && drafts.get(cur.det.id);
     return !!(store.state?.id === run && store.state.mode === 'live' &&
-      d && loaded && !busy && d.seen && d.address.trim() && d.proof.trim().length >= 5);
+      d && loaded && !busy && seen && d.address.trim() && d.proof.trim().length >= 5);
   }
   function showManual() {
     const d = draftOf(cur.det.id);
@@ -502,7 +504,7 @@ export function mount(root, ctx, args) {
       if (!loaded) missing.push(failed ? 'a photo that loads' : 'the photo');
       if (!d.address.trim()) missing.push('address');
       if (d.proof.trim().length < 5) missing.push('match note');
-      if (!d.seen) missing.push('checkbox');
+      if (!seen) missing.push('checkbox');
       need.textContent = missing.length ? 'Needs ' + missing.join(' · ') : '';
     }
     for (const b of $.dock.querySelectorAll('[data-act="reject"],[data-act="reopen"]')) b.disabled = busy;
@@ -515,7 +517,6 @@ export function mount(root, ctx, args) {
     const address = proposed?.address || (status === 'confirmed' ? draft.address.trim() : '');
     const proof = proposed?.proof || (status === 'confirmed' ? draft.proof.trim() : '');
     if (status === 'confirmed' && !(proposed ? canApprove() : canConfirm())) { error = 'Enter a postal address and a building match, then tick the box.'; return syncDock(); }
-    if (status === 'pending') drafts.set(det.id, { address: draft.address || det.address || '', proof: draft.proof || det.proof || '', seen: false });
     busy = true; error = ''; syncDock();
     let saved = false;
     try {
@@ -529,7 +530,8 @@ export function mount(root, ctx, args) {
       if (store.state?.id !== run) return;
       if (response.id !== run) throw new Error('This search has changed. Refresh the review.');
       saved = true;
-      draftOf(det.id).seen = false;
+      drafts.delete(det.id);
+      seen = false;
       await store.refresh();
     } catch (e) {
       error = (saved ? 'Saved, but the list could not be refreshed: ' : '') + ((e && e.message) || 'The request failed.');
@@ -558,7 +560,7 @@ export function mount(root, ctx, args) {
 
   // ---------- events ----------
   function uncheck() {
-    draftOf(cur.det.id).seen = false;
+    seen = false;
     const tick = q('[data-f="seen"]');
     if (tick) tick.checked = false;
   }
@@ -582,13 +584,18 @@ export function mount(root, ctx, args) {
     } else if (d.cand !== undefined) {
       const row = top[Number(d.cand)];
       if (!row || !cur.det) return;
-      if (draftOf(cur.det.id).address !== row.address) uncheck();
-      draftOf(cur.det.id).edited = true;
-      draftOf(cur.det.id).address = row.address;
+      const draft = draftOf(cur.det.id);
+      if (draft.address !== row.address) uncheck();
+      Object.assign(draft, { edited: true, selected: true, ranked: false, address: row.address });
       const input = q('[data-f="address"]'), proof = q('[data-f="proof"]');
       if (input) input.value = row.address;
-      error = ''; markCands(); syncDock();
+      error = ''; renderCands(); syncDock();
       if (proof) proof.focus();
+    } else if (d.act === 'change-address') {
+      const input = q('#vf-address');
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
     } else if (d.act === 'edit-match') {
       showManual();
       q('#vf-address').focus();
@@ -602,9 +609,13 @@ export function mount(root, ctx, args) {
     if (!cur.det || !k) return;
     const d = draftOf(cur.det.id);
     if (k === 'address' || k === 'proof') d.edited = true;
-    if (k === 'address') { if (d.address !== e.target.value) uncheck(); d.address = e.target.value; if (e.type === 'input') renderCands(); }
+    if (k === 'address') {
+      if (d.address !== e.target.value) { uncheck(); d.selected = false; d.ranked = false; }
+      d.address = e.target.value;
+      if (e.type === 'input') renderCands();
+    }
     else if (k === 'proof') { if (d.proof !== e.target.value) uncheck(); d.proof = e.target.value; }
-    else if (k === 'seen') d.seen = !!e.target.checked;
+    else if (k === 'seen') seen = !!e.target.checked;
     else return;
     error = '';
     syncDock();
@@ -642,6 +653,7 @@ export function mount(root, ctx, args) {
 
   return function unmount() {
     alive = false;
+    seen = false;
     document.removeEventListener('keydown', onKey);
     host.removeEventListener('click', onClick);
     host.removeEventListener('input', onInput);
