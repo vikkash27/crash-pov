@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, parse_qs
 from engine import ROOT, Engine, load_upload, DETECTORS
 import report
 import public_sources
+import companion_routes
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -41,8 +42,8 @@ class Handler(BaseHTTPRequestHandler):
         path = req.path
         args = {k:v[0] for k,v in parse_qs(req.query).items()}
         if self.command == "GET":
-            if path == "/":
-                path = "/static/index.html"
+            if companion_routes.get(self, path, app):
+                return
             if path.startswith("/static/"):
                 asset = (ROOT / path[1:]).resolve()
                 if asset.is_relative_to(ROOT / "static") and asset.is_file():
@@ -77,6 +78,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError("Expected an object.")
+            if path in companion_routes.POSTS:
+                return self.send(companion_routes.post(path, body, app))
             if path == "/api/run":
                 return self.send(app.start("live",body.get("lat"),body.get("lng")).snapshot())
             if path == "/api/sample":

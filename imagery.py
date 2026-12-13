@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError, wait
 from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
-from math import asin, atan2, cos, hypot, pi, radians, sin, sqrt, tan
+from math import asin, atan2, cos, degrees, hypot, pi, radians, sin, sqrt, tan
 from threading import Semaphore
 from time import monotonic
 from urllib.parse import urlparse
@@ -38,6 +38,8 @@ class _Photo:
     sphere: bool
     distance: float
     source: str = "KartaView"
+    daylight: float = 0.0
+    resolution: float = 0.0
 
 
 def _photo(row, lat, lng, creator=""):
@@ -60,6 +62,17 @@ def _photo(row, lat, lng, creator=""):
             taken = date.fromisoformat((row.get("shotDate") or "")[:10]).isoformat()
         except (ValueError, TypeError):
             taken = ""
+        # Approximate local solar time from longitude. Capture clocks may be
+        # wrong, so this is only a preference, never a reason to drop a view.
+        try:
+            hour = (int(row["shotDate"][11:13]) + int(row["shotDate"][14:16]) / 60 + b / 15) % 24
+            daylight = 4 if 8 <= hour <= 16 else (-10 if hour < 6 or hour > 18 else 0)
+        except (KeyError, TypeError, ValueError, IndexError):
+            daylight = 0
+        try:
+            resolution = max(0, min(5, (int(row["width"]) - 1600) / 300))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            resolution = 0
         return _Photo(
             str(int(row["id"])),
             str(int(row["sequenceId"])),
@@ -72,13 +85,15 @@ def _photo(row, lat, lng, creator=""):
             angle if angle is not None and 0 <= angle < 360 else None,
             row["projection"] == "SPHERE",
             dist,
+            daylight=daylight,
+            resolution=resolution,
         )
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
         return
 
 
-def _metadata(**params):
-    for attempt in range(2):
+def _metadata(*, attempts=2, **params):
+    for attempt in range(attempts):
         try:
             r = requests.get(_API, params=params, timeout=(3, 5))
             if r.status_code >= 500 and not attempt:
@@ -94,6 +109,40 @@ def _metadata(**params):
         except (requests.RequestException, KeyError, TypeError, ValueError, OverflowError):
             continue
     return []
+
+
+def _local_photos(lat, lng):
+    # The radial query can collapse a whole drive into one result. A tight
+    # bounding box returns individual positions, independent of sequence pages.
+    dy = degrees(100 / 6_371_009)
+    dx = dy / max(0.001, cos(radians(lat)))
+    rows = _metadata(
+        nwLat=min(90, lat + dy),
+        nwLng=max(-180, lng - dx),
+        seLat=max(-90, lat - dy),
+        seLng=min(180, lng + dx),
+        itemsPerPage=150,
+        orderBy="id",
+        orderDirection="desc",
+        join="user",
+        attempts=1,
+    )
+    photos = {p.id: p for row in rows if (p := _photo(row, lat, lng))}
+    if not photos or len(rows) >= 150:
+        # A dense first page can be dominated by a single route. Also try the
+        # radius search if the box was empty or unavailable.
+        routes = _metadata(
+            lat=lat,
+            lng=lng,
+            radius=100,
+            itemsPerPage=30,
+            orderBy="id",
+            orderDirection="desc",
+            join="user",
+            attempts=1,
+        )
+        photos.update({p.id: p for row in routes if (p := _photo(row, lat, lng))})
+    return photos
 
 
 def _adjacent(seed, lat, lng):
@@ -221,7 +270,9 @@ def _views(photo, data):
 
 def _score(p, chosen):
     year = int(p.date[:4]) if p.date[:4].isdigit() else 2015
-    score = (year - 2015) * 2.7 - p.distance * 0.26 + (18 if p.sphere else 0)
+    score = (
+        (year - 2015) * 2.7 - p.distance * 0.26 + (18 if p.sphere else 0) + p.daylight + p.resolution
+    )
     for q in chosen:
         # A single pedestrian route sometimes shows only pavement. Try other
         # approaches early, but keep both sides of high-resolution panoramas.
@@ -247,10 +298,7 @@ def iter_views(lat: float, lng: float, limit: int = 12):
     if limit <= 0:
         return
     deadline = monotonic() + 45
-    rows = _metadata(
-        lat=lat, lng=lng, radius=100, itemsPerPage=30, orderBy="id", orderDirection="desc", join="user"
-    )
-    photos = {p.id: p for row in rows if (p := _photo(row, lat, lng))}
+    photos = _local_photos(lat, lng)
     pool = ThreadPoolExecutor(5)
     try:
         used, queue = [], []
@@ -261,8 +309,13 @@ def iter_views(lat: float, lng: float, limit: int = 12):
         first = seeds[0]
         queue.append((first, pool.submit(_download, first)))
         used.append(photos.pop(first.id))
-        pending = [pool.submit(_adjacent, p, lat, lng) for p in seeds[:3]] if limit > 1 else []
+        dense = Counter(p.seq for p in seeds)
+        sparse = {p.seq: p for p in reversed(seeds) if dense[p.seq] < 3}
+        expand = sorted(sparse.values(), key=lambda p: _score(p, []), reverse=True)
+        pending = [pool.submit(_adjacent, p, lat, lng) for p in expand[:2]] if limit > 1 else []
         failed = Counter()
+        missing = set()
+        successful = set()
         first_round = True
         while remaining and monotonic() < deadline:
             if pending:
@@ -276,17 +329,25 @@ def iter_views(lat: float, lng: float, limit: int = 12):
                             photos[p.id] = p
             while (
                 photos
-                and len(used) < limit + 5
+                and len(used) < limit + min(10, max(5, limit))
                 and len(queue) < 4
                 and sum(2 if p.sphere else 1 for p, _ in queue) < remaining
             ):
-                available = [p for p in photos.values() if failed[p.seq] < 2]
+                available = [p for p in photos.values() if failed[p.seq] < 4]
                 if not available:
                     photos.clear()
                     break
-                p = max(available, key=lambda p: _score(p, used))
+                # Missing storage should not count as a covered street. After
+                # failures favour sequences proven to have working imagery.
+                seen = [p for p in used if p.id not in missing]
+
+                def priority(p, seen=seen):
+                    bonus = 25 if len(missing) >= 2 and p.seq in successful else 0
+                    return _score(p, seen) + bonus - 12 * failed[p.seq]
+
+                p = max(available, key=priority)
                 del photos[p.id]
-                if any(q.seq == p.seq and _distance(p.lat, p.lng, q.lat, q.lng) < 9 for q in used):
+                if any(q.seq == p.seq and _distance(p.lat, p.lng, q.lat, q.lng) < 9 for q in seen):
                     continue
                 queue.append((p, pool.submit(_download, p)))
                 used.append(p)
@@ -299,6 +360,9 @@ def iter_views(lat: float, lng: float, limit: int = 12):
                 break
             if not views:
                 failed[p.seq] += 1
+                missing.add(p.id)
+            else:
+                successful.add(p.seq)
             for view in views[:remaining]:
                 paused = monotonic()
                 yield view

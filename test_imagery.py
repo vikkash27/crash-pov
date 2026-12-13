@@ -128,6 +128,8 @@ class ImageryTest(unittest.TestCase):
 
     def test_missing_first_frame_recovers_adjacent_keeps_creator(self):
         def photos(**params):
+            if "nwLat" in params:
+                return []
             if "lat" in params:
                 self.assertEqual(params["radius"], 100)
                 return [row()]
@@ -152,6 +154,38 @@ class ImageryTest(unittest.TestCase):
         self.assertIn("demo", result["credit"])
         self.assertEqual(result["image"].mode, "RGB")
         self.assertEqual(result["image"].size, (960, 540))
+
+    def test_bbox_uses_all_positions_but_rechecks_distance(self):
+        # Last point is in the box corner but outside the permitted circle.
+        data = [
+            row(),
+            row(2, lat=40.0004),
+            row(3, lat=39.9995),
+            row(4, lat=40.0008, lng=-73.999),
+            row(5, visibility="private"),
+        ]
+        with (
+            patch.object(kv, "_metadata", return_value=data) as query,
+            patch.object(kv, "_download", return_value=frame()),
+        ):
+            results = list(kv.iter_views(40, -74, 4))
+        query.assert_called_once()
+        params = query.call_args.kwargs
+        self.assertTrue(params["seLat"] < 40 < params["nwLat"])
+        self.assertTrue(params["nwLng"] < -74 < params["seLng"])
+        self.assertEqual({v["id"] for v in results}, {"kv-1-front", "kv-2-front", "kv-3-front"})
+
+    def test_saturated_box_adds_other_routes_and_deduplicates(self):
+        pages = [[row()] * 150, [row(), row(2, sequenceId="18"), row(3, lng=-73.99)]]
+        with patch.object(kv, "_metadata", side_effect=pages) as query:
+            self.assertEqual(set(kv._local_photos(40, -74)), {"1", "2"})
+        self.assertEqual(query.call_count, 2)
+        self.assertEqual(query.call_args.kwargs["radius"], 100)
+
+    def test_daylight_beats_dark_capture_at_same_position(self):
+        daytime = kv._photo(row(shotDate="2023-01-01 17:00:00"), 40, -74)
+        night = kv._photo(row(shotDate="2023-01-01 04:00:00"), 40, -74)
+        self.assertGreater(kv._score(daytime, []), kv._score(night, []))
 
     def test_inverted_dashcam_disclosed(self):
         im = Image.open(BytesIO(frame())).transpose(Image.Transpose.ROTATE_180)

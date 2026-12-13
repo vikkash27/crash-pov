@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Area coverage · Sightline</title>
+<link rel="stylesheet" href="/zones.css">
+<script defer src="/zones.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>Sightline
+  </div>
+  <nav aria-label="Sightline">
+    <a href="/">Review</a><a aria-current="page" href="/zones">Coverage</a><a href="/replay">Replay</a>
+  </nav>
+</header>
+<main>
+  <div id="intro">
+    <div class="introText">
+      <div class="kicker">Location review</div>
+      <h1>Area coverage</h1>
+      <p id="introText" role="status">Checking for a live case…</p>
+      <div class="actions" id="start" hidden>
+        <button id="example" class="primary">Explore Los Angeles example <span aria-hidden="true">→</span></button>
+        <button id="retry">Check live case</button>
+      </div>
+    </div>
+    <div id="preview" aria-hidden="true"></div>
+  </div>
+  <div id="dashboard" hidden>
+    <div class="titlebar">
+      <div>
+        <div id="context" class="kicker"></div>
+        <h1>Area coverage</h1>
+      </div>
+      <div class="actions">
+        <button id="copy" title="Copy crash coordinates">
+          <span id="point"></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h10"/>
+          </svg>
+        </button>
+        <button id="refresh">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.8 8"/></svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </div>
+    <div class="grid">
+      <figure aria-labelledby="chartTitle">
+        <h2 class="sr" id="chartTitle">Records by direction from the crash site</h2>
+        <div id="layers" role="group" aria-label="Chart layer">
+          <button data-layer="photos" aria-pressed="true">Photos</button>
+          <button data-layer="addresses" aria-pressed="false">Addresses</button>
+          <button data-layer="shops" aria-pressed="false">Shops</button>
+        </div>
+        <div id="chart"></div>
+        <figcaption id="legend"></figcaption>
+      </figure>
+      <section class="details" aria-labelledby="tableTitle">
+        <div class="row">
+          <h2 id="tableTitle">Sector breakdown</h2>
+          <span id="radius"></span>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <caption class="sr">Counts by compass sector. Newest is the most recent dated photo. Analyzed counts photos processed by the detector.</caption>
+            <thead><tr>
+              <th scope="col">Sector</th><th scope="col">Photos</th><th scope="col">Analyzed</th>
+              <th scope="col">Newest</th><th scope="col">Addresses</th><th scope="col">Shops</th>
+            </tr></thead>
+            <tbody id="sectors"></tbody>
+            <tfoot id="totals"></tfoot>
+          </table>
+        </div>
+        <div id="statuses"></div>
+        <div id="gap" role="status"></div>
+      </section>
+    </div>
+    <p id="caveat">Photo points locate the photographer. Several images can share one point. These counts cannot establish camera visibility or whether footage exists. A zero may reflect gaps in the source.</p>
+    <div class="tools" id="tools">
+      <section>
+        <h2>Independent shops</h2>
+        <p id="consent">Searching sends this case’s coordinates to Esri for nearby OpenStreetMap businesses.</p>
+        <button id="shops" class="primary" aria-describedby="consent">Search shops via Esri</button>
+      </section>
+      <section>
+        <h2>Explore the location</h2>
+        <p>Map links share the point with the selected provider. For Google Earth, copy the coordinates above and paste them into Search.</p>
+        <div id="links"></div>
+        <div class="availability"><button id="streetcheck">Check Street View · 50 m</button>
+        <button id="mapillarycheck" hidden>Find Mapillary photos</button></div>
+        <p id="streetresult" role="status"></p>
+        <p id="mapillaryresult" role="status"></p>
+        <p>These checks send the point to the selected provider. Use the returned viewer for orientation only.</p>
+      </section>
+    </div>
+    <details id="results" hidden>
+      <summary></summary>
+      <ul id="shopList"></ul>
+    </details>
+    <footer>
+      <span>Shop data via Esri · <a id="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <a id="license" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a></span>
+      <a id="sources" href="/public-sources">Public traffic sources ↗</a>
+    </footer>
+  </div>
+  <p id="notice" role="alert" hidden></p>
+</main>
+</body>
+</html>

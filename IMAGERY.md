@@ -4,9 +4,9 @@
 
 ## How the search works
 
-The [KartaView photo API](https://kartaview.org/doc/photos) often returns one nearby photo per sequence. Sightline requests up to 30 recent records and one page of adjacent metadata from each of the three highest-ranked sequences. Only public, active photographs whose recorded positions are within 100 m can be downloaded. The module calculates the distance from latitude and longitude because the provider's distance field can be zero for multiple locations. It fetches the provider's processed images from its HTTPS CDN. No account or key is required.
+The [KartaView photo API](https://kartaview.org/doc/photos) often returns only one nearby photo per sequence on a radial search. Sightline starts with a bounding box so it can sample individual viewpoints. If the box reaches its 150-record cap or yields no eligible photos, a 100 m radius query checks up to 30 additional records. Up to two sparsely represented sequences receive one adjacent metadata query each. Only public, active photographs whose recorded positions are within 100 m can be downloaded. This excludes the corners of the box. The module calculates the distance from latitude and longitude because the provider's distance field can be zero for multiple locations. It fetches the provider's processed images from its HTTPS CDN. No account or key is required.
 
-The ranking favours recent images, nearby positions, panoramic coverage and varied routes. It skips positions less than 9 m apart on the same route. It rejects blank frames, small images and unsupported projections. An empty result can reflect sparse coverage, unavailable images or a network error. It gives no information about the presence of cameras.
+The ranking favours recent images, nearby positions, panoramic coverage, resolution and varied routes. It estimates daylight from the capture clock and longitude. A misconfigured camera clock can affect ordering. It skips positions less than 9 m apart on the same route. If several image files fail, it favours drives with successful downloads. It attempts up to ten extra images to replace failed downloads. It rejects blank frames, small images and unsupported projections. An empty result can reflect sparse coverage, unavailable images or a network error. It gives no information about the presence of cameras.
 
 For a 360° panorama, the module projects two 80° views from opposite sides, pitched 6° up to include façades above parked cars. Left and right refer to the source image. The compass heading is omitted for projections because the panorama's alignment is uncertain. Check any automatically rotated dashcam image against its source. Review at full resolution. Do not infer that an object visible in an old photograph still exists or was operating on the incident date.
 
@@ -20,7 +20,7 @@ Example for a cropped right-hand view from Times Square
 
 ## Checks on 13 December 2026
 
-These are public practice locations. Timings cover KartaView only, including a local thumbnail preview. Each row represents one live run. Network conditions and available photographs vary. Counts indicate returned views. No detector or address matching ran in this check.
+These public practice runs used the original radial search before the bounding-box change. Timings cover KartaView only, including a local thumbnail preview. Each row represents one live run. Network conditions and available photographs vary. Counts indicate returned views. No detector or address matching ran in this check.
 
 | Practice location | Latitude, longitude | First view | Total | Views / requested | Visual review |
 |---|---|---:|---:|---:|---|

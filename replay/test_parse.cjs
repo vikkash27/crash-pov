@@ -1,0 +1,94 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const parse = require('./parse.js');
+
+test('browser script and Node export produce identical results', () => {
+  const browser = { window: {} };
+  vm.runInNewContext(fs.readFileSync(require.resolve('./parse.js'), 'utf8'), browser);
+  const text = 'I was driving northbound at 25 mph. A car came from my left at 18 mph.';
+  const expected = { aDir: 'N', bDir: 'E', aMph: 25, bMph: 18, assumed: [], warning: '' };
+  assert.deepEqual(parse(text), expected);
+  assert.deepEqual(JSON.parse(JSON.stringify(browser.window.parseCrossing(text))), expected);
+  assert.equal(parse.parseCrossing, parse);
+});
+
+test('missing or uncertain details stay visibly assumed', () => {
+  assert.deepEqual(parse(''), {
+    aDir: 'N', bDir: 'E', aMph: 25, bMph: 18,
+    assumed: ['aDir', 'bDir', 'aMph', 'bMph'], warning: ''
+  });
+  assert.deepEqual(parse('I drove north at 20-35 mph. Another driver was maybe travelling east.').assumed,
+    ['bDir', 'aMph', 'bMph']);
+  assert.deepEqual(parse('I was driving south at 30. They came from my right.').assumed, ['aMph', 'bMph']);
+  assert.deepEqual(parse('I drove east at 20 mph. A car came from the north or south at 18 mph.').assumed,
+    ['bDir']);
+  const uncertain = parse('A car crossed from right to left.');
+  assert.equal(uncertain.bDir, 'W');
+  assert.deepEqual(uncertain.assumed, ['aDir', 'bDir', 'aMph', 'bMph']);
+});
+
+test('left and right refer to the first vehicle in all four orientations', () => {
+  for (const [name, left, right] of [
+    ['north', 'E', 'W'], ['east', 'S', 'N'], ['south', 'W', 'E'], ['west', 'N', 'S']
+  ]) {
+    for (const [side, expected] of [['left', left], ['right', right]]) {
+      const out = parse('I was going ' + name + ' at 28mph when another vehicle came from my ' + side + ' at 12 mph.');
+      assert.equal(out.aDir, name[0].toUpperCase());
+      assert.equal(out.bDir, expected);
+      assert.deepEqual(out.assumed, []);
+    }
+  }
+});
+
+test('source bearings are inverted, headings are not, and sentence order is independent', () => {
+  const src = parse('Vehicle B came from the east at 12 mph. I was coming from the south at 16 mph.');
+  assert.deepEqual(src, { aDir: 'N', bDir: 'W', aMph: 16, bMph: 12, assumed: [], warning: '' });
+  const fine = parse('Car A: south-bound at 20 mph on East Avenue. Car B: eastbound 33mph.');
+  assert.deepEqual(fine, { aDir: 'S', bDir: 'E', aMph: 20, bMph: 33, assumed: [], warning: '' });
+  assert.equal(parse('I went south at 20mph, B traveled west to east at 25mph').bDir, 'E');
+});
+
+test('supports short descriptions and explicit speed units', () => {
+  const expected = { aDir: 'W', bDir: 'S', aMph: 25, bMph: 19, assumed: [], warning: '' };
+  for (const text of [
+    'Westbound at 40 km/h, southbound at 30 kph.',
+    'I was travelling west at 40 kilometres per hour. They came from the north at 19 miles an hour.',
+    'Car 1 headed W at 24.8 mph. Car 2 came from N at 30 kmph.',
+    'A car drove west at 25 mph. Another car traveled south at 19 mph.'
+  ]) assert.deepEqual(parse(text), expected);
+});
+
+test('speed clamping names each affected vehicle', () => {
+  const out = parse('I drove east at 120 km/h. They were going north at 0 mph.');
+  assert.equal(out.aMph, 60);
+  assert.equal(out.bMph, 1);
+  assert.match(out.warning, /A speed.*1–60/);
+  assert.match(out.warning, /B speed.*1–60/);
+  assert.deepEqual(out.assumed, ['aMph', 'bMph']);
+});
+
+test('non-crossing, turning, impact and diagonal cases warn', () => {
+  const out = parse('I drove east at 28 mph. Another car drove west and hit me at 35 mph.');
+  assert.match(out.warning, /impact/);
+  assert.match(out.warning, /not perpendicular/);
+  assert.equal(out.aDir, 'E');
+  assert.equal(out.bDir, 'N');
+  assert.deepEqual(out.assumed, ['bDir']);
+  for (const text of ['I turned right.', 'A rear-end crash.', 'I was driving north-east.', 'I was stopped.']) {
+    assert.match(parse(text).warning, /perpendicular/);
+  }
+});
+
+test('fallback headings are perpendicular even with only one explicit direction', () => {
+  for (const a of ['', 'N', 'S', 'E', 'W']) {
+    for (const b of ['', 'N', 'S', 'E', 'W']) {
+      const out = parse('Car A: ' + a + '. Car B: ' + b + '.');
+      assert.notEqual('NS'.includes(out.aDir), 'NS'.includes(out.bDir));
+      if (a) assert.equal(out.aDir, a);
+      if (!a && b) assert.equal(out.bDir, b);
+    }
+  }
+});
