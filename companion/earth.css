@@ -1,0 +1,21 @@
+#earth3d:not(:empty){container-type:inline-size;margin:16px 0;min-width:0}
+#earth3d .earth-map{display:block;width:100%;height:clamp(350px,52vh,620px);background:var(--paper,#f6f5f0)}
+#earth3d .earth-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:18px;align-items:center;padding:15px 0 3px}
+#earth3d .earth-controls label{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 7px;font-size:13px;font-weight:500}
+#earth3d .earth-controls span{font:12px var(--mono,monospace);color:var(--forest,#166348);white-space:nowrap}
+#earth3d input{grid-column:1/-1;width:100%;min-width:0;margin:0;height:28px;accent-color:var(--forest,#166348);cursor:pointer}
+#earth3d input:focus-visible{outline:2px solid var(--hot,#ff692f);outline-offset:2px}
+#earth3d button{min-height:40px}
+#earth3d p[role=status]{font-size:13px;line-height:1.45;margin:8px 0 0;color:var(--muted,#61665e)}
+#earth3d a{color:var(--forest,#166348);font-weight:550}
+#earth3d .earth-actions{display:flex;gap:8px;flex-wrap:wrap}
+#earth3d .earth-actions button{flex:1 0 auto;font-size:13px;padding:0 12px}
+#earth3d .earth-orbit{background:var(--forest,#166348);color:white;border-color:transparent;min-width:108px}
+#earth3d .earth-orbit:disabled{cursor:default;background:var(--ink,#191b19)}
+@container (max-width:760px){
+  #earth3d .earth-controls{grid-template-columns:1fr;gap:6px}
+  #earth3d .earth-controls label{grid-template-columns:96px 1fr 58px;align-items:center}
+  #earth3d input{grid-column:2;grid-row:1}
+  #earth3d .earth-controls span{text-align:right;grid-column:3}
+}
+@media print{#earth3d{display:none!important}}

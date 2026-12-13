@@ -1,0 +1,36 @@
+nav{overflow-x:auto;gap:clamp(16px,2vw,32px)}
+nav a{white-space:nowrap}
+#privacy{display:grid;justify-items:end;gap:6px}
+#warning{font-size:13px}
+.stage{grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr)}
+#viewer{padding:0}
+figure{display:flex;flex-direction:column}
+.photo{border-radius:0;min-height:clamp(275px,45vh,580px);background:#161916}
+.controls{padding:8px 15px;margin:0;background:#202320;color:#fff}
+#current{color:#f7f8f4}
+.controls button{width:44px;min-height:38px;padding:0;border-color:#60665b}
+.controls button:hover{background:#3a4038}
+.controls #play{background:var(--hot);color:var(--ink);font-size:14px;width:76px;border:0;font-weight:600}
+.controls #play:hover{background:#ff8852}
+.controls .actions{gap:7px}
+figcaption{padding:16px 20px}
+#plotPanel{border:0;border-left:1px solid var(--line);padding:18px}
+#plotPanel .row{flex-wrap:wrap}
+#plot svg{width:min(100%,440px)}
+#gallery{margin-bottom:14px}
+#gallery h2{margin-top:14px}
+#workspace.noplot .stage{display:flex;flex-direction:column}
+.noplot #plotPanel{border:0;border-top:1px solid var(--line)}
+.noplot .photo{min-height:clamp(270px,50vh,640px)}
+#empty h2{max-width:28em;line-height:1.25}
+@media(max-width:720px){
+  #privacy{justify-items:start}
+  #viewer{padding:0}
+  .photo,.noplot .photo{min-height:clamp(200px,62vw,345px)}
+  figcaption{padding:14px}
+  #plotPanel{border:0;border-top:1px solid var(--line);padding:14px}
+  #plot svg{max-width:300px}
+  .controls{padding:8px;flex-wrap:wrap}
+  .controls #play{width:64px}
+  .controls button{width:38px}
+}

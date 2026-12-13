@@ -55,7 +55,7 @@ class CompanionRoutes(TestCase):
         return routes.post(path, {"run_id": self.case.id, **fields}, self.engine)
 
     def test_companion_pages_load_all_their_local_assets(self):
-        for path in ('/views','/leads','/recap','/zones','/replay'):
+        for path in ('/views','/leads','/recap','/tour','/immersive','/zones','/replay'):
             import re
             page = self.get(path).decode('utf-8')
             for asset in re.findall(r'(?:src|href)="(/[^"]+\.(?:css|js))"', page):

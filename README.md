@@ -60,3 +60,12 @@ No credentials, raw case data or Google Places responses belong in the issue tra
 Use `python app.py --model detail` for an optional higher-resolution pass with the same OWLv2 weights. It can add false proposals. Use `--model crosscheck` after installing both OWLv2 and [YOLOE](DETECTOR.md) to screen proposals for competing fixtures, or `--model yolo` for YOLOE alone. Those two optional modes require separate weights and carry YOLOE's AGPL-3.0 considerations. Keep the default when setting up the demo quickly.
 
 Compare modes locally with `python evaluate.py --set challenge --model owl`, changing the last argument to `detail`, `yolo` or `crosscheck`. The [daylight photos](challenge/README.md) are separate from the [first independent set](holdout/README.md). Always separate automatic proposals, accepted boxes and manual additions in your results.
+
+### Street views, 3D and photo routes
+
+Open **Street & 3D** after a live search. The [viewer terms and privacy notice](VIEWER.md) cover the separate Google orientation viewer.
+
+* **Single image** uses the private server key `GOOGLE_STREETVIEW_API_KEY` with Street View Static API enabled. Run `python app.py` in an interactive terminal. Enter the temporary viewer code printed there in the single-image section. One click requests a complete attributed image. Up to eight requests per case, including failed calls. No automatic retrieval.
+* **Interactive panorama and 3D orbit** use a separate `GOOGLE_MAPS_BROWSER_KEY` in the private local environment file. Enable Maps JavaScript API and billing, restrict this key to that API and to the websites `http://127.0.0.1:8765/*` and `http://localhost:8765/*`. This key is visible to visitors by design. Never reuse a server credential. Refresh the viewer. Google coverage and WebGL support vary. Use the Google Maps link if unavailable. A flyover is a reference view, never a measured trajectory or a video export.
+* Open **Viewpoints → Photo tour** to walk through credited photos. The order follows the compass. It does not reconstruct the driver's route. [Synthetic GeoJSON example](samples/inspection-example.geojson). Keep downloaded real GeoJSON private.
+* **Refine crop** creates an independent pending manual mark. Reject the old mark separately if it was wrong. No camera or site is automatically accepted.

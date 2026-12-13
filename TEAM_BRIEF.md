@@ -10,7 +10,9 @@
 
 - [x] Compare an original and crop, distinguish manual marks from model proposals and print only confirmed evidence. A second search cleared the previous results and invalidated the old report.
 - [x] Open `/views`, `/leads`, `/zones`, `/recap` and `/replay`. A sample recap exported successfully at 29 seconds.
-- [ ] Resolve box editing. For now, reject the old box and draw a replacement. Verify on desktop and mobile that only the confirmed replacement prints. Record acceptance of this workflow in #9 or add move and resize controls.
+- [x] **Refine crop** opens a movable selection with pixel controls. Saving adds a pending manual mark and keeps the original. Verified in Chromium. Reject the original separately when appropriate.
+- [x] **Street & 3D** offers individual Google views, interactive panoramas and a 12-second 3D orbit. A real static call succeeded. Interactive mode requires a separate browser key and has mock coverage only. [Setup](README.md#street-views-3d-and-photo-routes).
+- [x] **Viewpoints → Photo tour** provides ordered inspection stops and private GeoJSON. Keep the route separate from the crash narrative.
 
 ## 2 · Data and enrichment
 
@@ -28,7 +30,7 @@
 [Integration #2](https://github.com/vikkash27/crash-pov/issues/2) · [OWLv2 #3](https://github.com/vikkash27/crash-pov/issues/3) · [YOLOE #4](https://github.com/vikkash27/crash-pov/issues/4) · [Evaluation #10](https://github.com/vikkash27/crash-pov/issues/10) · `infra/evaluation` · Own the service, companion tools, models and release.
 
 - [x] Run the [local second pass](https://github.com/vikkash27/crash-pov/commit/df37788) on up to three photos per input. It rechecked 7/15 photos in 26.08 seconds total and added two proposals. One clear dome still needs premises evidence. The other is ambiguous.
-- [ ] Resolve the two manual finds from the [separate detail run](https://github.com/vikkash27/crash-pov/issues/11#issuecomment-7671134419). Reviewers accepted 0/19 model proposals. One manual draft needs a public address source and the other remains pending.
+- [ ] Have a person approve or reject the two manual drafts from the [separate detail run](https://github.com/vikkash27/crash-pov/issues/11#issuecomment-7671134419). Reviewers accepted 0/19 model proposals. Both manual drafts await human approval. See the latest update in #11 for address checks.
 - [x] **Checks** offers an opt-in OpenAI opinion on up to three individual public fixture crops. One known public camera returned “unclear”. Provider failure in Chromium left the proposal pending. Human review still decides.
 - [ ] Keep the [unseen input #11](https://github.com/vikkash27/crash-pov/issues/11) sealed until the authorised run. Record time to first result and completion, coverage, confirmed premises, rejections and manual additions. Keep case details and credentials private. No outreach.
 

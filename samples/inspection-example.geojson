@@ -1,0 +1,9 @@
+{
+  "type": "FeatureCollection",
+  "name": "Illustrative photo inspection order, synthetic positions only. No incident or camera locations.",
+  "features": [
+    {"type":"Feature","properties":{"stop":1,"label":"North approach · synthetic example"},"geometry":{"type":"Point","coordinates":[0,0.0006]}},
+    {"type":"Feature","properties":{"stop":2,"label":"East approach · synthetic example"},"geometry":{"type":"Point","coordinates":[0.0005,0]}},
+    {"type":"Feature","properties":{"stop":3,"label":"West approach · synthetic example"},"geometry":{"type":"Point","coordinates":[-0.00055,0]}}
+  ]
+}

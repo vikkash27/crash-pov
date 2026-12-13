@@ -4,12 +4,12 @@
   if (!menu) return;
   const shortcuts = document.createElement('div');
   shortcuts.className = 'case-links';
-  for (const [url, label] of [['/zones','Coverage'],['/views','Viewpoints'],['/recap','Briefing'],['/replay','Replay']]) {
+  for (const [url, label] of [['/zones','Coverage'],['/views','Viewpoints'],['/immersive','Street & 3D'],['/recap','Briefing'],['/replay','Replay']]) {
     const a = document.createElement('a');
     a.textContent = label;
     a.href = url;
     a.title = {Replay:'Illustrative crossing, separate from evidence', Coverage:'Check coverage and public leads',
-      Viewpoints:'Compare two source photos', Briefing:'Play a visual evidence summary'}[label];
+      'Street & 3D':'On-demand Google Maps views', Viewpoints:'Compare two source photos', Briefing:'Play a visual evidence summary'}[label];
     a.target = '_blank';
     a.rel = 'noopener';
     shortcuts.append(a);
@@ -129,7 +129,7 @@
       review = null;
       notified = false;
       for (const link of shortcuts.querySelectorAll('a')) {
-        if (['/views','/recap'].includes(link.pathname))
+        if (['/views','/recap','/immersive'].includes(link.pathname))
           link.search = new URLSearchParams({run:session}).toString();
       }
       if (isLive() && state.detector?.ready) {

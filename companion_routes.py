@@ -5,6 +5,7 @@ from pathlib import Path
 
 import agencies
 import auto_review
+import immersive
 import business_audit
 import context_links
 import mapillary_views
@@ -17,12 +18,15 @@ import visual_check
 BASE = Path(__file__).resolve().parent
 ASSETS = {
     **{"/" + name + ext: "companion/" + name + (ext or ".html")
-       for name in ("views", "leads", "recap") for ext in ("", ".js", ".css")},
+       for name in ("views", "leads", "recap", "tour", "immersive") for ext in ("", ".js", ".css")},
     "/orientation.js": "companion/orientation.js",
     "/orientation.css": "companion/orientation.css",
     "/zones": "companion/zones.html",
     "/zones.js": "companion/zones.js",
     "/zones.css": "companion/zones.css",
+    **{"/" + name + ext: "companion/" + name + ext
+       for name in ("earth", "pano") for ext in (".js", ".css")},
+    "/refine.js": "companion/refine.js",
     "/checks.js": "companion/checks.js",
     "/review-tools.js": "companion/review-tools.js",
     "/replay": "replay/index.html",
@@ -64,7 +68,10 @@ def get(handler, path, engine):
         html = (BASE / "static/index.html").read_text(encoding="utf-8")
         hook = '<script defer src="/review-tools.js"></script>'
         hook += '<script defer src="/checks.js"></script>'
+        hook += '<script defer src="/refine.js"></script>'
         handler.send(html.replace('</head>', hook + '</head>', 1), "text/html; charset=utf-8")
+    elif path == "/api/immersive":
+        handler.send(immersive.config(engine))
     elif path == "/api/state":
         case = engine.current()
         with case.lock:

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Photo tour · Sightline</title>
+<link rel="stylesheet" href="/views.css">
+<link rel="stylesheet" href="/tour.css">
+<script defer src="/tour.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs><path id="blade" d="M1 16.5A17 17 0 0 1 9 3.6l7.5 12.9Z" fill="currentColor"/></defs>
+      <use href="#blade"/><use href="#blade" transform="rotate(60 18 18)"/><use href="#blade" transform="rotate(120 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(240 18 18)"/><use href="#blade" transform="rotate(300 18 18)"/>
+      <circle cx="18" cy="18" r="6.6" fill="#191b19"/><circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+    </svg>Sightline
+  </div>
+  <nav aria-label="Sightline">
+    <a href="/">Review</a><a href="/zones">Coverage</a><a href="/views">Viewpoints</a><a aria-current="page" href="/tour">Photo tour</a><a href="/recap">Briefing</a><a href="/replay">Replay</a>
+  </nav>
+</header>
+<main>
+  <div class="row title">
+    <div><div id="state" class="kicker">Photo inspection</div><h1>Photo tour</h1></div>
+    <div id="privacy" hidden>
+      <button id="download" aria-describedby="warning">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        Download GeoJSON
+      </button>
+      <p id="warning">Keep private. Includes precise photo coordinates.</p>
+    </div>
+  </div>
+  <section id="empty">
+    <h2 id="message" role="status">Checking the active search…</h2>
+    <div class="actions"><a class="inspect" href="/">Open Review →</a><a href="/tour">Load current tour</a></div>
+  </section>
+  <div id="workspace" hidden>
+    <div class="stage">
+      <section id="viewer" aria-label="Selected photograph">
+        <figure>
+          <div class="photo" id="still"></div>
+          <div class="row controls">
+            <span id="current" role="status"></span>
+            <div class="actions">
+              <button id="prev" aria-label="Previous photo">←</button>
+              <button id="play">Play</button>
+              <button id="next" aria-label="Next photo">→</button>
+            </div>
+          </div>
+          <figcaption>
+            <div class="row">
+              <div><strong id="taken"></strong><div class="pos" id="position"></div></div>
+              <a class="inspect" id="inspect" href="/">Inspect in Review →</a>
+            </div>
+            <div class="credit" id="credit"></div>
+          </figcaption>
+        </figure>
+      </section>
+      <section id="plotPanel">
+        <div class="row"><h2>Inspection order</h2><span id="count"></span></div>
+        <div id="plot"></div>
+        <div id="legend"><span><i></i>Search centre</span><span><i></i>Photo</span><span><i></i>Selected</span></div>
+        <p id="plotHelp"></p>
+      </section>
+    </div>
+    <section id="gallery" aria-label="Choose a photograph"></section>
+    <p id="note">Numbered stops suggest a review order only. The photographs can come from different dates. They cannot establish a vehicle’s path, camera coverage or recorded footage.</p>
+  </div>
+</main>
+</body>
+</html>

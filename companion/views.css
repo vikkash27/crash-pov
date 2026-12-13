@@ -112,3 +112,5 @@ figcaption strong{font-size:17px;letter-spacing:-.025em;font-weight:550}
   .thumb{width:114px}
   .thumb img{height:61px}
 }
+.title>.actions{flex-wrap:wrap;max-width:100%}
+@media(max-width:520px){header nav{height:auto;min-height:42px;flex-wrap:wrap;gap:0 10px}header nav a{height:36px}}

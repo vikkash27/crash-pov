@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Street &amp; 3D · Sightline</title>
+<link rel="stylesheet" href="/views.css"><link rel="stylesheet" href="/immersive.css">
+<link rel="stylesheet" href="/pano.css"><link rel="stylesheet" href="/earth.css">
+<script defer src="/pano.js"></script><script defer src="/earth.js"></script><script defer src="/immersive.js"></script>
+</head><body>
+<header><div class="brand">Sightline</div><nav><a href="/">Review</a><a href="/zones">Coverage</a><a href="/tour">Photo tour</a><a href="/immersive" aria-current="page">Street &amp; 3D</a></nav></header>
+<main>
+<div class="kicker">Location reference</div>
+<h1>Street &amp; 3D</h1>
+<p id="message" role="status">Checking the current case…</p>
+<section id="controls" hidden>
+<p>Opening a view sends the search location to Google and may incur API charges. Imagery can be from a different date. Use it for orientation only. It never enters the detector, report or video.</p>
+<div class="actions"><button class="inspect" id="panorama">Interactive Street View</button><button class="inspect" id="aerial">3D flyover</button>
+<a id="maps" target="_blank" rel="noreferrer">Open Google Maps ↗</a><a id="sat" target="_blank" rel="noreferrer">Satellite ↗</a></div>
+<p id="setup" hidden>Interactive modes need a separate website-restricted Maps JavaScript API key. You can still use individual views below or open Google Maps.</p>
+<div id="earth3d"></div><div id="pano"></div>
+<details id="single"><summary>One Street View image · up to eight per case</summary>
+<p>Use the local viewer code shown when you run <code>python app.py</code> in a terminal. Each click requests one outdoor image within 50 m.</p>
+<form class="actions" id="stillForm">
+<label>Viewer code<input type="password" maxlength="10" id="pair" autocomplete="off" required></label>
+<label>Heading<select id="heading"></select></label>
+<label>Tilt<select id="pitch"><option value="0">Level</option><option value="10">Up 10°</option><option value="20">Up 20°</option><option value="-10">Down 10°</option></select></label>
+<button type="submit" id="look" class="inspect">Show view</button>
+</form><p id="feedback" role="status"></p><img id="still" hidden alt="Google Street View orientation image"></details>
+</section>
+<footer><a href="https://github.com/vikkash27/crash-pov/blob/main/VIEWER.md" target="_blank" rel="noreferrer">Terms and privacy</a> · <a href="https://www.google.com/intl/en-US_US/help/terms_maps/" rel="noreferrer" target="_blank">Google Maps terms</a> · <a href="https://policies.google.com/privacy" rel="noreferrer" target="_blank">Google Privacy Policy</a></footer>
+</main></body></html>

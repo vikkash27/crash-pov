@@ -1,5 +1,6 @@
 """Run Sightline on loopback only. No persisted case data."""
 import argparse
+import sys
 import json
 import logging
 import mimetypes
@@ -11,6 +12,7 @@ from engine import ROOT, Engine, load_upload, DETECTORS
 import report
 import public_sources
 import companion_routes
+import immersive
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -26,9 +28,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
+        viewer = urlsplit(self.path).path == "/immersive"
+        self.send_header("Referrer-Policy", "strict-origin" if viewer else "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
+        self.send_header("Content-Security-Policy", immersive.CSP if viewer else "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -82,6 +85,10 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError("Expected an object.")
+            if path == "/api/street-frame":
+                if self.headers.get("Origin") != f"http://{host}" or not hasattr(self.server, "viewer"):
+                    return self.send({"error":"Open the local viewer."}, code=403)
+                return self.send(self.server.viewer.frame(app, body), "image/jpeg")
             if path in companion_routes.POSTS:
                 return self.send(companion_routes.post(path, body, app))
             if path == "/api/run":
@@ -122,6 +129,9 @@ def main():
     arg.add_argument("--no-places",action="store_true",help="Avoid all billable contact requests")
     opts=arg.parse_args()
     server=ThreadingHTTPServer(("127.0.0.1",opts.port),Handler)
+    server.viewer=immersive.Viewer()
+    if sys.stdout.isatty():
+        print("Local Street View pairing code for this session:", server.viewer.code, flush=True)
     server.engine=Engine(opts.model,opts.views,not opts.no_places)
     if not server.engine.info["ready"]:
         print("Running manual review only. Download the detector and restart to enable it.",flush=True)
