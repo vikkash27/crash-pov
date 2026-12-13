@@ -117,11 +117,27 @@ class LiveCase(unittest.TestCase):
             self.assertIs(state["businesses_partial"], True)
             self.assertIs(run.summary()["businesses_partial"], True)
             self.assertEqual(len(state["businesses"]), len(rows))
+            # The batch runner reads the provider's own flag from the snapshot rows.
+            self.assertIs(getattr(state["businesses"], "partial", False), True)
             self.assertTrue(any("Business coverage is partial" in m for m in state["messages"]))
             self.assertFalse(any("No nearby businesses" in m for m in state["messages"]))
             json.dumps(state)
         run, state = self.live()
         self.assertIs(state["businesses_partial"], False)
+
+    def test_partial_address_coverage_is_flagged(self):
+        class Rows(list):
+            partial = True
+        row = dict(address=ADDRESS, source="Test register", source_url="https://example.org/register", lat=LAT, lng=LNG)
+        for rows in (Rows([row]), Rows()):
+            run, state = self.live(addresses=lambda lat, lng, rows=rows: rows)
+            self.assertEqual(state["stages"]["addresses"], "done")
+            self.assertIs(state["addresses_partial"], True)
+            self.assertIs(run.summary()["addresses_partial"], True)
+            self.assertTrue(any("Address coverage is partial" in m for m in state["messages"]))
+            json.dumps(state)
+        run, state = self.live()
+        self.assertIs(state["addresses_partial"], False)
 
     def test_disabled_contacts_make_no_lookup(self):
         lookup = mock.Mock(return_value=[])
@@ -222,7 +238,8 @@ class LiveCase(unittest.TestCase):
         self.assertEqual((counts["confirmed"], counts["rejected"], counts["manual"]), (0, 0, 0))
 
     def test_postal_address_needs_a_city_state_and_real_zip(self):
-        for good in (ADDRESS, "123 Main St, Apt 4, Boston, MA 02110", "1 Elm Ave, St. Louis, MO, 63101-1234",
+        for good in (ADDRESS, "N123 W456 Main St, Waukesha, WI 53186", "12-34 Queens Blvd, Queens, NY 11101",
+                     "123 Main St, Apt 4, Boston, MA 02110", "1 Elm Ave, St. Louis, MO, 63101-1234",
                      "9 Oak Rd, Coeur d'Alene, ID 83814, USA", "5 Pine St, Washington, DC 20001"):
             self.assertTrue(postal(good), good)
         for bad in ("123 Main St, MA, 02110", "123 Main St, Suite 4, MA 02110", "123 Main St, Boston, MA 00000",

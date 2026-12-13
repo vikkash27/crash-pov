@@ -80,7 +80,7 @@ def postal(address):
     parts = [s.strip() for s in address.split(",") if s.strip()]
     if parts and parts[-1].upper() in ("US", "USA", "UNITED STATES"):
         parts.pop()
-    if len(parts) < 3 or not re.match(r"^\d[\w/-]*\s+.*[A-Za-z]", parts[0]):
+    if len(parts) < 3 or not re.match(r"^(?=\S*\d)[\w./-]+\s+.*[A-Za-z]", parts[0]):
         return False
     # Street, then a city of letters only, then a real state and a non-zero ZIP.
     match = re.fullmatch(r".+,\s*([^,]+),\s*([A-Za-z]{2}),?\s+(\d{5})(?:-\d{4})?", ", ".join(parts))
@@ -239,7 +239,9 @@ class Case:
         try:
             if stage == "addresses":
                 self.addr = addresses.lookup(self.lat, self.lng)
-                if not self.addr:
+                if getattr(self.addr, "partial", False):
+                    self.message("Address coverage is partial. A public address source failed, so candidates may be missing.")
+                elif not self.addr:
                     self.message("No address candidates returned. Manually check the street number and postal address.")
             elif self.engine.contacts:
                 self.biz = businesses.lookup(self.lat, self.lng)
@@ -442,7 +444,7 @@ class Case:
                     premises_confirmed=len(premises), address_candidates=len(state["addresses"]),
                     businesses=len(state["businesses"]),
                     businesses_complete=sum(bool(b.get("complete")) for b in state["businesses"]),
-                    businesses_partial=state["businesses_partial"],
+                    businesses_partial=state["businesses_partial"], addresses_partial=state["addresses_partial"],
                     notices=len(state["messages"]))
 
     def snapshot(self):
@@ -457,6 +459,7 @@ class Case:
                           manual=sum(d["model"]=="Manual" for d in detections))
             return dict(id=self.id,mode=self.mode,lat=self.lat,lng=self.lng,stages=self.stages.copy(),
                         elapsed=round(time.monotonic()-self.t0,2) if running else self.elapsed,
-                        running=running,detector=self.engine.info,frames=frames,businesses=list(self.biz),
+                        running=running,detector=self.engine.info,frames=frames,businesses=self.biz,
                         businesses_partial=bool(getattr(self.biz, "partial", False)),
-                        addresses=self.addr,counts=counts,times=self.times.copy(),messages=list(self.messages))
+                        addresses=self.addr,addresses_partial=bool(getattr(self.addr, "partial", False)),
+                        counts=counts,times=self.times.copy(),messages=list(self.messages))
