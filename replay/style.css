@@ -274,3 +274,32 @@ main .mapIcon{width:115px;height:94px;stroke-width:1.5;margin-bottom:16px}
  #mapPrompt{padding:12px}
  #mapPrompt .mapIcon{height:44px;margin-bottom:5px}
 }
+
+/* The photo layer is adjacent to Google imagery, never over its controls. */
+.photo-layer{margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.cl-head,.cl-switches,.cl-sources,.cl-meta,.cl-picks{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cl-head h3{font-size:17px}
+.lens .cl-labels{min-height:28px;font-size:12px;flex:none}
+.cl-labels[aria-pressed=true]{color:white;background:var(--ink)}
+.cl-summary{font-size:13px;color:var(--ink);margin-top:5px}
+.cl-switches{margin:9px 0;font-size:12px}
+.cl-switches label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.cl-switches input{accent-color:var(--forest);margin:0;width:15px;height:15px}
+.cl-key,.cl-empty{font-size:12px;line-height:1.35}
+.cl-rail{margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(33px,1fr));gap:5px;max-height:108px;overflow:auto}
+.lens .cl-rail button{min-height:29px;max-width:48px;font:500 12px var(--mono);background:#fff3d9;border-color:#dea846;color:#5d4005;padding:0 6px}
+.lens .cl-rail button.confirmed{background:#dcf6ee;border-color:#60b29a;color:#074739}
+.lens .cl-rail button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.cl-rail button:focus-visible{outline-offset:-3px}
+.cl-meta{font-size:12px;margin-bottom:7px}
+.cl-meta span{font:11px var(--mono);color:var(--muted)}
+.cl-photo{position:relative;max-width:240px;width:80%;margin:0 auto;background:#252620;overflow:hidden;border-radius:7px}
+.cl-photo img{display:block;width:100%;height:auto}
+.cl-box{position:absolute;border:2px solid #ffc23e;box-shadow:0 0 0 1px #1a1a18;min-width:12px;min-height:12px;transform:translate(-50%,-50%);border-radius:2px}
+.cl-box.checked{border-color:#78ffd8}
+.cl-sources,.cl-picks,.cl-card details{margin-top:8px;font-size:12px}
+.cl-card a{color:var(--forest);font-weight:500}
+.cl-picks{justify-content:flex-start}
+.cl-picks>*{border-radius:4px;background:#f3efe6;padding:3px 5px}
+.cl-card details p{font-size:12px;overflow-wrap:anywhere}
+@media(min-width:851px){.workspace:has(.photo-layer) .viewer{position:sticky;top:10px}}

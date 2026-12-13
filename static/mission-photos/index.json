@@ -1,0 +1,347 @@
+[
+  {
+    "width": 3264,
+    "height": 2448,
+    "source": "KartaView",
+    "date": "2016-06-07",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/7235/3782/track-info",
+    "credit": "© Grab and KartaView Contributors · JackPav",
+    "modification": "Rotated 180°",
+    "number": 1,
+    "east": 0,
+    "north": -5,
+    "detections": [
+      {
+        "box": [
+          458,
+          223,
+          573,
+          276
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-10",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/11800/750/track-info",
+    "credit": "© Grab and KartaView Contributors · CanadaD",
+    "modification": "",
+    "number": 2,
+    "east": 10,
+    "north": 5,
+    "detections": [
+      {
+        "box": [
+          79,
+          476,
+          175,
+          515
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-07-27",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/10657/6262/track-info",
+    "credit": "© Grab and KartaView Contributors · JackPav",
+    "modification": "",
+    "number": 3,
+    "east": -35,
+    "north": 0,
+    "detections": [
+      {
+        "box": [
+          2461,
+          859,
+          2523,
+          914
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 4032,
+    "height": 3024,
+    "source": "Wikimedia Commons",
+    "date": "2020-12-12",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://commons.wikimedia.org/?curid=98603641",
+    "credit": "Pi.1415926535 · Street elevator at 16th Street Mission station mezzanine, December 2020.jpg",
+    "modification": "",
+    "number": 4,
+    "east": 15,
+    "north": 25,
+    "detections": [
+      {
+        "box": [
+          1979,
+          667,
+          2053,
+          767
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-10",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/11800/752/track-info",
+    "credit": "© Grab and KartaView Contributors · CanadaD",
+    "modification": "",
+    "number": 5,
+    "east": -25,
+    "north": 5,
+    "detections": [
+      {
+        "box": [
+          164,
+          736,
+          191,
+          760
+        ],
+        "status": "pending"
+      },
+      {
+        "box": [
+          95,
+          755,
+          120,
+          781
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-01",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/12017/695/track-info",
+    "credit": "© Grab and KartaView Contributors · JackPav",
+    "modification": "",
+    "number": 6,
+    "east": 35,
+    "north": 0,
+    "detections": [
+      {
+        "box": [
+          117,
+          930,
+          142,
+          953
+        ],
+        "status": "pending"
+      },
+      {
+        "box": [
+          284,
+          578,
+          312,
+          607
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 3264,
+    "height": 2448,
+    "source": "KartaView",
+    "date": "2016-06-07",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/7235/3786/track-info",
+    "credit": "© Grab and KartaView Contributors · JackPav",
+    "modification": "",
+    "number": 7,
+    "east": -70,
+    "north": -10,
+    "detections": [
+      {
+        "box": [
+          2829,
+          578,
+          2868,
+          617
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-10",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/11800/747/track-info",
+    "credit": "© Grab and KartaView Contributors · CanadaD",
+    "modification": "",
+    "number": 8,
+    "east": 50,
+    "north": 15,
+    "detections": [
+      {
+        "box": [
+          2268,
+          571,
+          2317,
+          607
+        ],
+        "status": "pending"
+      },
+      {
+        "box": [
+          2470,
+          717,
+          2502,
+          751
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-01",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/12017/698/track-info",
+    "credit": "© Grab and KartaView Contributors · JackPav",
+    "modification": "",
+    "number": 9,
+    "east": 65,
+    "north": 5,
+    "detections": [
+      {
+        "box": [
+          1364,
+          630,
+          1388,
+          647
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 2592,
+    "height": 1944,
+    "source": "KartaView",
+    "date": "2016-08-10",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://kartaview.org/details/11800/754/track-info",
+    "credit": "© Grab and KartaView Contributors · CanadaD",
+    "modification": "",
+    "number": 10,
+    "east": -60,
+    "north": 5,
+    "detections": [
+      {
+        "box": [
+          1930,
+          272,
+          2060,
+          420
+        ],
+        "status": "pending"
+      },
+      {
+        "box": [
+          2099,
+          65,
+          2246,
+          245
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 4032,
+    "height": 3024,
+    "source": "Wikimedia Commons",
+    "date": "2020-12-12",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://commons.wikimedia.org/?curid=98599002",
+    "credit": "Pi.1415926535 · Northeast entrance to 16th Street Mission station, December 2020.jpg",
+    "modification": "",
+    "number": 12,
+    "east": 30,
+    "north": 25,
+    "detections": [
+      {
+        "box": [
+          1113,
+          885,
+          1155,
+          942
+        ],
+        "status": "pending"
+      },
+      {
+        "box": [
+          1720,
+          247,
+          1763,
+          284
+        ],
+        "status": "pending"
+      }
+    ]
+  },
+  {
+    "width": 4223,
+    "height": 3299,
+    "source": "Wikimedia Commons",
+    "date": "2014-01-04",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "source_url": "https://commons.wikimedia.org/?curid=145942427",
+    "credit": "Jay Galvin · Albers flapjack flour \"look for the Miner\" - San Francisco.jpg",
+    "modification": "",
+    "number": 14,
+    "east": 80,
+    "north": -25,
+    "detections": [
+      {
+        "box": [
+          1348,
+          2735,
+          1403,
+          2782
+        ],
+        "status": "pending"
+      }
+    ]
+  }
+]

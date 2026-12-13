@@ -43,7 +43,7 @@
   }
 
   if(typeof window==='undefined')return;
-  window.createReplayGlobe = async (root, point, isCurrent, onFailure) => {
+  window.createReplayGlobe = async (root, point, isCurrent, onFailure, context) => {
     const {lat, lng} = point || {};
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
       throw Error('Choose a valid location for Google 3D.');
@@ -176,7 +176,7 @@
       map.addEventListener(event, stop, {...options, passive: true});
     }
     root.replaceChildren(panel);
-    mountLens({map,Marker,panel,stop,home,target:{lat,lng},alive:isCurrent,signal:controller.signal,controls:bar});
+    mountLens({map,context,Marker,panel,stop,home,target:{lat,lng},alive:isCurrent,signal:controller.signal,controls:bar});
     if (!reduced) flight = setTimeout(() => {
       if (!isCurrent() || !root.contains(panel)) return remove();
       try { flyHome(); } catch { Object.assign(map, home); }
@@ -236,7 +236,7 @@ function offPose(map, pose) {
     Math.abs(map.roll || 0)>1;
 }
 
-function mountLens({map, Marker, panel, stop, home, target, alive, signal, controls}) {
+function mountLens({map, context, Marker, panel, stop, home, target, alive, signal, controls}) {
   const root = document.querySelector('.workspace');
   if (!root || !('cameraPosition' in map) || !('fov' in map)) return;
   const tools=document.createElement('section');
@@ -257,7 +257,7 @@ function mountLens({map, Marker, panel, stop, home, target, alive, signal, contr
       <span></span><button data-do="return" hidden>Return to position</button>
     </div>
     <div class="lens-inputs" hidden></div>
-    <p class="lens-note">Estimated view only. Height starts at the selected surface and assumes level ground. Obstacles can block a point inside the frame. Camera operation and recording are unknown.</p>`;
+    <p class="lens-note">Estimated view only. Height starts at the selected surface. Aim assumes level ground. Obstacles can block a point inside the frame. Camera operation and recording are unknown.</p>`;
   const $=name=>tools.querySelector('[data-do="'+name+'"]');
   const slots=tools.querySelector('.lens-slots'), status=tools.querySelector('.lens-status');
   const inputs=tools.querySelector('.lens-inputs');
@@ -288,10 +288,25 @@ function mountLens({map, Marker, panel, stop, home, target, alive, signal, contr
     for (const marker of markers)marker.remove();
     markers.length=0;
     if(!show || !Marker)return;
-    for(const [position,label] of [[target,'Search point'],...places.map(p=>[p.base,'Position '+p.name])]){
-      const marker=new Marker({position,label,autofitsCamera:false,sizePreserved:true});
-      markers.push(marker);
-      map.append(marker);
+    const lib=window.google.maps.maps3d;
+    function add(shape){markers.push(shape);map.append(shape)}
+    add(new Marker({position:target,label:'Search point',autofitsCamera:false,sizePreserved:true}));
+    for(const p of places){
+      const Interactive=lib.Marker3DInteractiveElement;
+      const marker=new (Interactive || Marker)({position:p.base,label:'Estimate '+p.name,
+        autofitsCamera:false,sizePreserved:true,drawsWhenOccluded:true,zIndex:1100});
+      marker.addEventListener('gmp-click',e=>{
+        e.stopPropagation();
+        if(!active()||mode!=='overview')return;
+        view=p;display('preview');apply();
+      });
+      add(marker);
+      const pose=lensPose(p.base,target,p);
+      if(!pose||mode!=='overview'||!lib.Polygon3DElement||!window.sightlineFan)continue;
+      const path=window.sightlineFan({...p,heading:pose.options.heading},
+        map.clientWidth/map.clientHeight,pose.distance);
+      if(path.length) add(new lib.Polygon3DElement({path,autofitsCamera:false,
+        fillColor:'rgba(33,199,255,0.20)',strokeColor:'#70e1ff',strokeWidth:2}));
     }
   }
   const places=[];
@@ -316,6 +331,7 @@ function mountLens({map, Marker, panel, stop, home, target, alive, signal, contr
   panel.append(panoHost);
   let view=null, mode='overview', ticket=0, pano, deadline;
   root.append(tools);
+  const photoLayer=window.mountCameraLayer?.({map,tools,context,target,signal,active,stop});
   showMarkers(true);
   function active(){return !signal.aborted && alive() && tools.isConnected;}
   function release(){
@@ -332,6 +348,7 @@ function mountLens({map, Marker, panel, stop, home, target, alive, signal, contr
   function display(next){
     release();
     mode=next;
+    photoLayer?.setMode(next);
     feedback.hidden=true;
     showMarkers(next==='overview'||next==='pick');
     controls.hidden=next!=='overview';
@@ -356,7 +373,7 @@ function mountLens({map, Marker, panel, stop, home, target, alive, signal, contr
     stop();
     display('overview');
     Object.assign(map,{...home,fov:35,roll:0});
-    status.textContent=places.length?'Choose a saved angle to return to it. Positions last until you change maps.':'Place a camera on the map to approximate a view.';
+    status.textContent=places.length?'Blue fans show approximate aim only. Select a letter to return to its angle.':'Place a camera on the map to approximate a view.';
   }
   function apply() {
     if(!active() || !view || mode!=='preview')return;

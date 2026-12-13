@@ -5,6 +5,9 @@ A local accident-evidence review tool for the Swans Client Challenge. Search aro
 **[Three-track team brief](TEAM_BRIEF.md) · [Live issue board](https://github.com/vikkash27/crash-pov/issues/1) · [Agent handoff rules](AGENTS.md)**
 
 ## Demo
+
+Open the [seven-slide Swans presentation](http://127.0.0.1:8765/static/pitch/index.html#1) with the local app running. Use the arrow keys to advance, **F** for fullscreen, **N** for speaker notes or **P** to run the silent 90-second presentation. The animations are condensed recordings. Slide 6 uses a separate training case.
+
 Open [Atlas](http://127.0.0.1:8765/static/next/index.html) after starting the app. Choose **Use sample images**, then **Evidence**, to inspect the source and proposed camera crop. **Classic review** opens the same case with tools for marking a missed fixture and preparing the handoff. Live searches support **Mapped 3D** with real vector tiles. The opening globe and fly-in are illustrations.
 
 To compare hypothetical views, open [the San Francisco example](http://127.0.0.1:8765/replay?example=mission) or choose Replay from your case. Select **Google 3D · Camera preview** and **Place camera**. Pick up to three spots and compare the estimated views with nearby outdoor panoramas. See [viewer setup and limitations](VIEWER.md#compare-possible-camera-angles). These views stay outside the evidence report.

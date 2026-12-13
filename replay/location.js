@@ -119,7 +119,7 @@
         if(!res.ok)throw Error();
         const data=await res.json();
         if(suspended||stale)return false;
-        if(!validID(data.id) || (run!==undefined && run!==data.id)){
+        if(!validID(data.id) || (!mission && run!==undefined && run!==data.id)){
           stop('The search changed');
           return false;
         }
@@ -209,7 +209,7 @@
       offline=kind==='offline';
       $('mapMessage').textContent=kind==='globe'?'Loading Google 3D…':offline?'Loading the bundled map…':'Loading roads and buildings…';
       try{
-        const result=kind==='globe'?await window.createReplayGlobe(host,point,active,googleFailed):
+        const result=kind==='globe'?await window.createReplayGlobe(host,point,active,googleFailed,mission?{example:'mission'}:demo?null:{run}):
           await window.createReplayCity(host,point,{offline});
         if(!active() || !await check() || !active()){
           result.remove();
