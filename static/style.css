@@ -247,3 +247,21 @@ dialog .note{font-size:13px}
   #position{font-size:10px;padding:0 8px}
   #locations span{font-size:10px}
 }
+#candidates{display:grid;gap:4px;margin:9px 0 2px}
+#candidates:empty{display:none}
+.cand{height:auto;width:100%;padding:6px 10px;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid var(--line);background:white;font-size:13px;font-weight:450;text-align:left;white-space:normal}
+.cand:hover{background:#f4f3ee;border-color:#b9bbb2}
+.cand small{font:10.5px var(--mono);color:var(--quiet);text-transform:uppercase;letter-spacing:.04em}
+.cand[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--hot)}
+#candidates p{font-size:12px;margin-top:2px}
+kbd{font:500 11px var(--mono);background:#efefe9;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+#viewsButton{padding:0 8px;height:30px;font-size:13px;font-weight:450;color:var(--quiet);gap:5px}
+#viewsButton svg{width:15px;height:15px}
+#viewsPanel{right:0;display:grid;gap:4px}
+#viewsPanel .note{margin:6px 0 8px;font-size:12px}
+#viewsPanel .link,#copyPoint{min-height:44px;font-size:14px;font-weight:500;justify-content:space-between;padding:0 10px;border-radius:6px;text-decoration:none;width:100%}
+#viewsPanel .link:hover{background:#191b190c}
+#viewsPanel .link svg{width:14px;height:14px}
+#viewsPanel .divider{display:grid;gap:6px}
+#viewsPanel .divider p{font-size:12px}
+#point{font:13px var(--mono);background:#efefe9;border-radius:5px;padding:8px 10px;user-select:all;overflow-wrap:anywhere}
