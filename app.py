@@ -33,13 +33,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", immersive.CSP if viewer else "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
         self.end_headers()
-        self.wfile.write(content)
+        if self.command != "HEAD":
+            self.wfile.write(content)
 
     def handle_request(self):
         host = self.headers.get("Host")
         port = self.server.server_port
         if host not in (f"localhost:{port}", f"127.0.0.1:{port}") or self.headers.get("Origin",f"http://{host}") != f"http://{host}":
             return self.send({"error":"Local requests only."}, code=403)
+        if self.command not in ("GET", "POST"):
+            return self.send({"error":"Method not allowed."}, code=405)
         app = self.server.engine
         req = urlsplit(self.path)
         path = req.path
@@ -118,7 +121,8 @@ class Handler(BaseHTTPRequestHandler):
             logging.error("Request failed (%s)",type(e).__name__)
             self.send({"error":"Could not process this request."},code=500)
 
-    do_POST = do_GET
+    # Every other method goes through the same Host check and headers before it is refused.
+    do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = do_GET
 
 
 def main():

@@ -318,7 +318,7 @@ class Service(unittest.TestCase):
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         data = response.read()
-        if response.getheader("Content-Type", "").startswith("application/json"):
+        if data and response.getheader("Content-Type", "").startswith("application/json"):
             data = json.loads(data)
         return response.status, data
 
@@ -393,6 +393,36 @@ class Service(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/run", dict(lat="north", lng=LNG))[0], 400)
         self.assertEqual(self.call("GET", "/static/../engine.py")[0], 404)
         self.assertEqual(self.call("GET", "/api/unknown")[0], 404)
+
+    def test_other_methods_are_refused_behind_the_same_host_check(self):
+        for method in ("PUT", "PATCH", "DELETE", "OPTIONS"):
+            self.assertEqual(self.call(method, "/api/run", headers={"Host": "example.org"})[0], 403, method)
+            status, answer = self.call(method, "/api/run")
+            self.assertEqual((status, answer), (405, {"error": "Method not allowed."}), method)
+        self.assertEqual(self.call("HEAD", "/api/state", headers={"Host": "example.org"})[0], 403)
+        self.assertEqual(self.call("HEAD", "/api/state")[0], 405)
+
+    def test_street_image_route_needs_an_explicit_local_origin(self):
+        self.assertEqual(self.call("POST", "/api/street-frame", dict(code="0", heading=0, pitch=0))[0], 403)
+        origin = {"Origin": f"http://127.0.0.1:{self.port}"}
+        # No viewer is attached to this test server, so even a local page is refused.
+        self.assertEqual(self.call("POST", "/api/street-frame", dict(code="0", heading=0, pitch=0), origin)[0], 403)
+
+    def test_map_script_policy_stays_off_the_report_and_api(self):
+        def policy(path):
+            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            self.addCleanup(connection.close)
+            connection.request("GET", path)
+            response = connection.getresponse()
+            response.read()
+            return response.getheader("Content-Security-Policy"), response.getheader("Referrer-Policy")
+        self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))
+        state = self.finished()
+        for path in ("/", "/api/state", "/api/summary", "/api/report?run_id=" + state["id"], "/public-sources"):
+            csp, referrer = policy(path)
+            self.assertNotIn("googleapis", csp, path)
+            self.assertNotIn("unsafe-eval", csp, path)
+            self.assertEqual(referrer, "no-referrer", path)
 
 
 if __name__ == "__main__":
