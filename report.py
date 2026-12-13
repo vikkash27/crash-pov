@@ -142,7 +142,9 @@ def _views(frame_id, size, box, index):
 
 def _finding(index, ref, size, box, frame, item):
     model = item.get("model")
-    if model == "Manual":
+    if model == "Manual" and item.get("refined_from") and item.get("proposed_by"):
+        origin = f"Model suggestion · {_text(item['proposed_by'])} · Reviewer refined and confirmed"
+    elif model == "Manual":
         origin = "Reviewer marked and confirmed"
     elif model:
         origin = f"Model suggestion · {_text(model)} · Reviewer confirmed"
@@ -189,12 +191,10 @@ Save or print a report before starting another search.</p>
 <p class="zero"><a href="/">Return to the current search</a></p></article></main></body></html>"""
 
 
-def render(state: dict, images: dict[str, bytes]) -> str:
-    """Render only confirmed live findings that can be tied to an embedded frame."""
-    live = state.get("mode") == "live"
-    frames = (state.get("frames") or []) if live else []
-    groups, definitions = {}, []
-    skipped = 0
+def _select(state, images):
+    """The one filter for what prints: (frame, detection, size, box) in print order, and the omitted count."""
+    frames = (state.get("frames") or []) if state.get("mode") == "live" else []
+    hits, skipped = [], 0
     for frame in frames:
         items = [d for d in frame.get("detections", []) if d.get("status") == "confirmed"]
         if not items:
@@ -214,8 +214,7 @@ def render(state: dict, images: dict[str, bytes]) -> str:
         except (OSError, TypeError, ValueError, Image.DecompressionBombError):
             skipped += len(items)
             continue
-        ref = f"photo{len(definitions)}"
-        used = False
+        kept = []
         for item in items:
             box = _box(item.get("box"), *size)
             address = " ".join((item.get("address") or "").split())
@@ -224,11 +223,35 @@ def render(state: dict, images: dict[str, bytes]) -> str:
             if not (box and address and proof) or _RESTRICTED.search(info):
                 skipped += 1
                 continue
-            used = True
-            groups.setdefault(canonical(address), []).append((ref, size, box, frame, item))
-        if used:
-            data = b64encode(raw).decode("ascii")
+            kept.append((frame, item, size, box))
+        # A confirmed refinement replaces the confirmed proposal it was drawn from. One camera prints once.
+        refined = {item.get("refined_from") for _, item, _, _ in kept} - {None, ""}
+        hits += [hit for hit in kept if hit[1].get("id") not in refined]
+    order = {}
+    for _, item, _, _ in hits:
+        order.setdefault(canonical(item["address"]), len(order))
+    hits.sort(key=lambda hit: order[canonical(hit[1]["address"])])
+    return hits, skipped
+
+
+def reportable(state: dict, images: dict[str, bytes]) -> list[tuple[dict, dict]]:
+    """(frame, detection) pairs exactly as render() prints them, premises by premises."""
+    return [(frame, item) for frame, item, _, _ in _select(state, images)[0]]
+
+
+def render(state: dict, images: dict[str, bytes]) -> str:
+    """Render only confirmed live findings that can be tied to an embedded frame."""
+    live = state.get("mode") == "live"
+    frames = (state.get("frames") or []) if live else []
+    hits, skipped = _select(state, images)
+    groups, refs, definitions = {}, {}, []
+    for frame, item, size, box in hits:
+        ref = refs.get(frame.get("id"))
+        if not ref:
+            ref = refs[frame.get("id")] = f"photo{len(refs)}"
+            data = b64encode(images[frame.get("id")]).decode("ascii")
             definitions.append(f'<image id="{ref}" width="{size[0]}" height="{size[1]}" href="data:image/jpeg;base64,{data}"/>')
+        groups.setdefault(canonical(item["address"]), []).append((ref, size, box, frame, item))
 
     progress = "Search in progress · " if live and state.get("running") else ""
     lat, lng = state.get("lat"), state.get("lng")

@@ -13,6 +13,7 @@ import report
 import public_sources
 import companion_routes
 import immersive
+import evidence_manifest
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -33,13 +34,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", immersive.CSP if viewer else "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
         self.end_headers()
-        self.wfile.write(content)
+        if self.command != "HEAD":
+            self.wfile.write(content)
 
     def handle_request(self):
         host = self.headers.get("Host")
         port = self.server.server_port
         if host not in (f"localhost:{port}", f"127.0.0.1:{port}") or self.headers.get("Origin",f"http://{host}") != f"http://{host}":
             return self.send({"error":"Local requests only."}, code=403)
+        if self.command not in ("GET", "POST"):
+            return self.send({"error":"Method not allowed."}, code=405)
         app = self.server.engine
         req = urlsplit(self.path)
         path = req.path
@@ -71,6 +75,12 @@ class Handler(BaseHTTPRequestHandler):
                 with run.lock:
                     state, images = run.snapshot(), run.images.copy()
                 return self.send(report.render(state,images),"text/html; charset=utf-8")
+            if path == "/api/manifest":
+                # Local record of the served bytes behind the report. No coordinates, addresses or notes.
+                run = app.current(args.get("run_id",""))
+                with run.lock:
+                    state, images = run.snapshot(), run.images.copy()
+                return self.send(evidence_manifest.build(state["id"],report.reportable(state,images),images))
             match = re.fullmatch(r"/image/([0-9a-f]{16})/([0-9a-f]{16})(-small)?\.jpg",path)
             if match:
                 rid, fid, small = match.groups()
@@ -118,7 +128,8 @@ class Handler(BaseHTTPRequestHandler):
             logging.error("Request failed (%s)",type(e).__name__)
             self.send({"error":"Could not process this request."},code=500)
 
-    do_POST = do_GET
+    # Every other method goes through the same Host check and headers before it is refused.
+    do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = do_GET
 
 
 def main():

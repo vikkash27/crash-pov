@@ -2,6 +2,7 @@
 
 Providers and the detector are replaced with local fakes. Nothing here touches the network.
 """
+import hashlib
 import http.client
 import json
 import threading
@@ -152,6 +153,27 @@ class LiveCase(unittest.TestCase):
         self.assertEqual(state["counts"]["frames"], 1)
         self.assertIn("KartaView was unavailable for this search.", state["messages"])
 
+    def test_a_provider_that_stalls_once_is_tried_again(self):
+        calls = []
+        def flaky(lat, lng, limit=10):
+            calls.append(1)
+            if len(calls) == 1:
+                raise ConnectionError("stalled")
+            return views(2)(lat, lng, limit)
+        run, state = self.live(imagery=nothing, commons=flaky)
+        self.assertEqual((len(calls), state["counts"]["frames"]), (2, 2))
+        self.assertNotIn("Wikimedia Commons was unavailable for this search.", state["messages"])
+
+    def test_a_provider_that_fails_after_its_first_photo_is_not_repeated(self):
+        calls = []
+        def broken(lat, lng, limit=10):
+            calls.append(1)
+            yield from views(1)(lat, lng, limit)
+            raise ConnectionError("dropped")
+        run, state = self.live(imagery=nothing, commons=broken)
+        self.assertEqual((len(calls), state["counts"]["frames"]), (1, 1))
+        self.assertIn("Wikimedia Commons was unavailable for this search.", state["messages"])
+
     def test_missing_coverage_is_a_failure_not_an_empty_success(self):
         run, state = self.live(imagery=nothing, addresses=unavailable)
         self.assertEqual(state["stages"]["imagery"], "failed")
@@ -203,6 +225,10 @@ class LiveCase(unittest.TestCase):
                  proposals_pending=2, manual_additions=1, manual_confirmed=0, premises_confirmed=1,
                  address_candidates=1, businesses=1, businesses_complete=0, running=False,
                  detector="Fake detector"))
+        self.assertEqual({k: summary[k] for k in ("premises_reportable", "findings_reportable",
+                                                  "refined_additions", "refined_confirmed")},
+                         dict(premises_reportable=1, findings_reportable=html.count("<section>"),
+                              refined_additions=0, refined_confirmed=0))
         self.assertIsNotNone(summary["first_proposal_seconds"])
         published = json.dumps(summary)
         for private in (ADDRESS, "Main St", "Dome camera", "Test Cafe", str(LAT), str(LNG), "example.org"):
@@ -318,7 +344,7 @@ class Service(unittest.TestCase):
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         data = response.read()
-        if response.getheader("Content-Type", "").startswith("application/json"):
+        if data and response.getheader("Content-Type", "").startswith("application/json"):
             data = json.loads(data)
         return response.status, data
 
@@ -350,6 +376,51 @@ class Service(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(html.count(b"<section>"), 1)
         self.assertIn(ADDRESS.encode(), html)
+
+    def test_refined_crop_keeps_the_model_origin_and_prints_once(self):
+        self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))
+        state = self.finished()
+        frame = state["frames"][0]
+        proposal = frame["detections"][0]
+        mark = dict(run_id=state["id"], frame_id=frame["id"], box=[12, 12, 48, 48])
+        status, state = self.call("POST", "/api/mark", dict(mark, refined_from=proposal["id"]))
+        self.assertEqual(status, 200)
+        refined = state["frames"][0]["detections"][-1]
+        self.assertEqual((refined["model"], refined["refined_from"], refined["proposed_by"]),
+                         ("Manual", proposal["id"], "Fake detector"))
+        self.assertEqual((state["counts"]["manual"], state["counts"]["pending"]), (1, 3))
+        for bad in ("unknown", refined["id"]):
+            status, answer = self.call("POST", "/api/mark", dict(mark, refined_from=bad))
+            self.assertEqual(status, 400, bad)
+            self.assertIn("error", answer)
+        for detection in (proposal, refined):
+            status, state = self.call("POST", "/api/review", dict(
+                run_id=state["id"], frame_id=frame["id"], detection_id=detection["id"], status="confirmed",
+                address=ADDRESS, proof="Camera above the door numbered 123."))
+            self.assertEqual(status, 200)
+        self.assertEqual((state["counts"]["confirmed"], len(state["frames"][0]["detections"])), (2, 3))
+        status, html = self.call("GET", "/api/report?run_id=" + state["id"])
+        self.assertEqual((status, html.count(b"<section>")), (200, 1))
+        self.assertEqual(html.count("Model suggestion · Fake detector · Reviewer refined and confirmed".encode()), 1)
+        self.assertNotIn(b"Reviewer confirmed", html)
+        status, summary = self.call("GET", "/api/summary?run_id=" + state["id"])
+        self.assertEqual({k: summary[k] for k in ("proposals_confirmed", "manual_confirmed", "refined_additions",
+                                                  "refined_confirmed", "premises_reportable", "findings_reportable")},
+                         dict(proposals_confirmed=1, manual_confirmed=1, refined_additions=1, refined_confirmed=1,
+                              premises_reportable=1, findings_reportable=1))
+        # The manifest lists exactly what printed, hashes the served bytes and carries no case details.
+        status, manifest = self.call("GET", "/api/manifest?run_id=" + state["id"])
+        self.assertEqual((status, len(manifest["images"]), manifest["missing"]), (200, 1, []))
+        entry = manifest["images"][0]
+        status, served = self.call("GET", f"/image/{state['id']}/{frame['id']}.jpg")
+        self.assertEqual((entry["sha256"], entry["bytes"]), (hashlib.sha256(served).hexdigest(), len(served)))
+        self.assertEqual([(f["id"], f["origin"], f["proposed_by"]) for f in entry["findings"]],
+                         [(refined["id"], "refined", "Fake detector")])
+        dumped = json.dumps(manifest)
+        for private in (ADDRESS, "door numbered 123", str(LAT), str(LNG)):
+            self.assertNotIn(private, dumped)
+        self.assertEqual(self.call("GET", "/api/manifest?run_id=0000000000000000")[0], 400)
+        self.assertEqual(self.call("GET", "/api/manifest")[0], 400)
 
     def test_stale_run_id_is_refused_and_changes_nothing(self):
         self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))
@@ -393,6 +464,36 @@ class Service(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/run", dict(lat="north", lng=LNG))[0], 400)
         self.assertEqual(self.call("GET", "/static/../engine.py")[0], 404)
         self.assertEqual(self.call("GET", "/api/unknown")[0], 404)
+
+    def test_other_methods_are_refused_behind_the_same_host_check(self):
+        for method in ("PUT", "PATCH", "DELETE", "OPTIONS"):
+            self.assertEqual(self.call(method, "/api/run", headers={"Host": "example.org"})[0], 403, method)
+            status, answer = self.call(method, "/api/run")
+            self.assertEqual((status, answer), (405, {"error": "Method not allowed."}), method)
+        self.assertEqual(self.call("HEAD", "/api/state", headers={"Host": "example.org"})[0], 403)
+        self.assertEqual(self.call("HEAD", "/api/state")[0], 405)
+
+    def test_street_image_route_needs_an_explicit_local_origin(self):
+        self.assertEqual(self.call("POST", "/api/street-frame", dict(code="0", heading=0, pitch=0))[0], 403)
+        origin = {"Origin": f"http://127.0.0.1:{self.port}"}
+        # No viewer is attached to this test server, so even a local page is refused.
+        self.assertEqual(self.call("POST", "/api/street-frame", dict(code="0", heading=0, pitch=0), origin)[0], 403)
+
+    def test_map_script_policy_stays_off_the_report_and_api(self):
+        def policy(path):
+            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            self.addCleanup(connection.close)
+            connection.request("GET", path)
+            response = connection.getresponse()
+            response.read()
+            return response.getheader("Content-Security-Policy"), response.getheader("Referrer-Policy")
+        self.call("POST", "/api/run", dict(lat=LAT, lng=LNG))
+        state = self.finished()
+        for path in ("/", "/api/state", "/api/summary", "/api/report?run_id=" + state["id"], "/public-sources"):
+            csp, referrer = policy(path)
+            self.assertNotIn("googleapis", csp, path)
+            self.assertNotIn("unsafe-eval", csp, path)
+            self.assertEqual(referrer, "no-referrer", path)
 
 
 if __name__ == "__main__":

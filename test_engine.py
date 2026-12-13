@@ -55,6 +55,53 @@ class CaseReview(TestCase):
         with self.assertRaises(ValueError):
             run.verify_property("Other addresses are not part of this case")
 
+    def test_summary_counts_what_the_report_prints(self):
+        run = self.run_case
+        other = "122 Main St, Boston, MA 02110"
+        hidden = run.add(dict(image=Image.new("RGB", (100, 50), "white"), source="Street View"))
+        run.decide(dict(frame_id=hidden, box=[10, 10, 30, 40]), mark=True)
+        run.decide(self.info | {"address": other})
+        run.decide(dict(self.info, frame_id=hidden, detection_id=run.frames[hidden]["detections"][0]["id"],
+                        address="124 Main St, Boston, MA 02110"))
+        summary = run.summary()
+        page = report.render(run.snapshot(), run.images)
+        self.assertEqual((summary["premises_confirmed"], summary["manual_confirmed"]), (2, 2))
+        self.assertEqual((summary["premises_reportable"], summary["findings_reportable"]), (1, 1))
+        self.assertEqual((page.count("<article "), page.count("<section>")), (1, 1))
+        self.assertEqual((summary["refined_additions"], summary["refined_confirmed"]), (0, 0))
+
+    def test_refinement_keeps_the_proposal_origin(self):
+        run = self.run_case
+        frame = run.frames[self.frame]
+        first = frame["detections"][0]
+        mark = dict(frame_id=self.frame, box=[12, 12, 28, 38])
+        run.decide(mark | {"refined_from": first["id"]}, mark=True)
+        manual = frame["detections"][1]
+        self.assertEqual((manual["model"], manual["refined_from"], manual["proposed_by"]), ("Manual", first["id"], ""))
+        first["model"] = "Detector A"
+        run.decide(mark | {"refined_from": first["id"]}, mark=True)
+        refined = run.snapshot()["frames"][0]["detections"][2]
+        self.assertEqual((refined["model"], refined["refined_from"], refined["proposed_by"]),
+                         ("Manual", first["id"], "Detector A"))
+        other = run.add(dict(image=Image.new("RGB", (100, 50), "white"), source="Public upload"))
+        for bad, frame_id in (("unknown", self.frame), (refined["id"], self.frame), (first["id"], other)):
+            with self.assertRaises(ValueError):
+                run.decide(dict(mark, frame_id=frame_id, refined_from=bad), mark=True)
+        self.assertEqual(len(frame["detections"]), 3)
+        self.assertNotIn("refined_from", first)
+        info = self.info | {"address": "122 Main St, Boston, MA 02110"}
+        run.decide(info)
+        run.decide(info | {"detection_id": refined["id"]})
+        page = report.render(run.snapshot(), run.images)
+        self.assertEqual(page.count("<section>"), 1)
+        self.assertIn("Model suggestion · Detector A · Reviewer refined and confirmed", page)
+        summary = run.summary()
+        self.assertEqual({k: summary[k] for k in ("proposals_confirmed", "manual_additions", "manual_confirmed",
+                                                  "refined_additions", "refined_confirmed", "premises_confirmed",
+                                                  "premises_reportable", "findings_reportable")},
+                         dict(proposals_confirmed=1, manual_additions=2, manual_confirmed=1, refined_additions=2,
+                              refined_confirmed=1, premises_confirmed=1, premises_reportable=1, findings_reportable=1))
+
     def test_stale_run(self):
         with self.assertRaises(ValueError):
             self.app.current("another-case")

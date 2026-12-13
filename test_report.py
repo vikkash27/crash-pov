@@ -95,6 +95,37 @@ class ReportTest(unittest.TestCase):
         state["frames"][0]["source_url"] = "https://maps.google.com/"
         self.assertNotIn("Test Lane", report.render(state, images))
 
+    def test_reportable_is_what_prints_in_print_order(self):
+        other = "14 Test Lane, New York, NY 10001"
+        state, images = example(detection(id="a"), detection(id="b", address=other), detection(id="c", proof=""))
+        frame = state["frames"][0]
+        state["frames"] += [dict(frame, id="second", detections=[detection(id="d")]),
+                            dict(frame, id="third", source="Street View", detections=[detection(id="e")]),
+                            dict(frame, id="lost", detections=[detection(id="f")])]
+        images["second"] = images["third"] = images["photo"]
+        pairs = report.reportable(state, images)
+        self.assertEqual([(f["id"], d["id"]) for f, d in pairs], [("photo", "a"), ("second", "d"), ("photo", "b")])
+        page = report.render(state, images)
+        self.assertEqual(page.count("<section>"), len(pairs))
+        self.assertEqual(page.count("<article "), len({report.canonical(d["address"]) for _, d in pairs}))
+        self.assertIn("3 incomplete or ineligible findings omitted", page)
+        self.assertEqual(report.reportable(dict(state, mode="sample"), images), [])
+
+    def test_confirmed_refinement_replaces_its_proposal(self):
+        proposal = detection(id="a", model="Detector <A>", proof="Proposal proof text.")
+        refinement = detection(id="b", refined_from="a", proposed_by="Detector <A>", box=[8, 4, 32, 22])
+        state, images = example(proposal, refinement, detection(id="c", refined_from="x", proposed_by=""))
+        page = report.render(state, images)
+        self.assertEqual([d["id"] for _, d in report.reportable(state, images)], ["b", "c"])
+        self.assertEqual(page.count("Model suggestion · Detector &lt;A&gt; · Reviewer refined and confirmed"), 1)
+        self.assertEqual(page.count("Reviewer marked and confirmed"), 1)
+        self.assertNotIn("Proposal proof text.", page)
+        self.assertNotIn("omitted", page)
+        refinement["status"] = "pending"
+        page = report.render(state, images)
+        self.assertEqual([d["id"] for _, d in report.reportable(state, images)], ["a", "c"])
+        self.assertIn("Model suggestion · Detector &lt;A&gt; · Reviewer confirmed", page)
+
     def test_html_urls_and_private_contact_details(self):
         state, images = example(detection(proof="Wall <script>unsafe</script> & proof. (212) 555-0123 a@b.test"))
         state["frames"][0].update(credit='A <img src=x>', license_url="javascript:alert(1)",
