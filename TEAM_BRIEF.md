@@ -38,6 +38,21 @@ Three local runs produced 30 views and 12 model proposals. None of these counts 
 | Painted Ladies | 12 | 3 | 46 | Disabled | 20.89 s |
 | Los Angeles | 5 | 3 | 28 | 14/17 | 7.19 s |
 
-One LA view overlaps the sample photos. These runs used 8–10 KartaView views plus Commons. Coverage varies. On the five calibration pictures OWLv2 matched four labelled cameras out of four. The independent evaluation is separate.
+One LA view overlaps the sample photos. These runs used 8–10 KartaView views plus Commons. Coverage varies. On the five calibration pictures OWLv2 matched four labelled cameras out of four. The separate four-image test was harder.
 
 Ask Martin for the five example coordinates, allowed review time and whether human confirmation is permitted. Freeze features by 11:05 GMT and aim to submit by 11:20. Demo a fresh search, one confirmed premises and one rejection. State the age and limits of the evidence. Public inputs only. Never contact businesses or residents.
+
+
+## How well do the models work?
+
+The labels cover visible housings in public photos, independent of whether recordings exist. Score one prediction per labelled housing at intersection-over-union of at least 0.50. We set the default OWLv2 threshold on the five practice photos. A separate reviewer picked the four independent photos before the detector ran. No Swans coordinate contributed to either set.
+
+| Model / image set | Matches / labelled cameras | Extra proposals | Missed | Time on this Mac |
+|---|---:|---:|---:|---:|
+| OWLv2 / practice | 4/4 | 0 | 0 | 6.20 s |
+| OWLv2 / independent | 2/5 | 0 | 3 | 6.05 s |
+| YOLOE / independent | 3/5 | 6 | 2 | 4.04 s |
+
+These denominators are too small for a general accuracy claim. Extra proposals count unmatched boxes, including poorly localised detections. The test is deliberately hard and lacks representative residential coverage. Default to OWLv2. Let reviewers mark small misses. Inspectors should reject unclear objects and street lamps. The next phase will test whether local detail passes improve recall on fresh scenes.
+
+Run `python evaluate.py --set holdout` after initial model setup. Use `--model yolo` after installing the optional alternative. The script checks image hashes, runs inference on pixels and opens the label manifest only for scoring.
