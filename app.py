@@ -60,7 +60,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/addresses":
                 return self.send(dict(addresses=app.current(args.get("run_id")).ranked(args.get("frame_id"))))
             if path == "/api/report":
-                run = app.current(args.get("run_id",""))
+                try:
+                    run = app.current(args.get("run_id",""))
+                except ValueError:
+                    # A person reads this in a browser tab, so answer with a page, not JSON.
+                    return self.send(report.superseded(),"text/html; charset=utf-8",code=400)
                 with run.lock:
                     state, images = run.snapshot(), run.images.copy()
                 return self.send(report.render(state,images),"text/html; charset=utf-8")

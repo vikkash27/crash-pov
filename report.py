@@ -176,6 +176,19 @@ def _finding(index, ref, size, box, frame, item):
     </section>"""
 
 
+def superseded() -> str:
+    """Shown when a report tab outlives its case. It holds no case data."""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sightline · Report closed</title><style>{_STYLE}</style></head>
+<body><main><article><header><strong>{_MARK}Sightline</strong><span>Swans / Camera evidence</span></header>
+<h1 style="margin-top:22px">This report is no longer available</h1>
+<p class="zero">A new search replaced the case this report belonged to. Reports are not stored.
+Save or print a report before starting another search.</p>
+<p class="zero"><a href="/">Return to the current search</a></p></article></main></body></html>"""
+
+
 def render(state: dict, images: dict[str, bytes]) -> str:
     """Render only confirmed live findings that can be tied to an embedded frame."""
     live = state.get("mode") == "live"
