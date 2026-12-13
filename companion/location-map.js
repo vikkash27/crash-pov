@@ -22,7 +22,7 @@
   document.head.append(style);
 
   function pins(s){
-    const key=JSON.stringify([s.selected,s.frames.map(f=>[f.id,f.lat,f.lng])]);
+    const key=JSON.stringify([s.selected,s.frames.map(f=>[f.id,f.lat,f.lng,f.photoNumber])]);
     if(!s.map||s.key===key)return;
     s.key=key;
     s.note.textContent=s.frames.length?'Numbers mark photo positions. Select one to inspect the photo.':'The dark diamond marks the search point.';
@@ -38,7 +38,7 @@
     add(s.point,'Crash location','',false);
     s.frames.forEach((f,i)=>{
       if(!valid(f))return;
-      const number=String(i+1).padStart(2,'0');
+      const number=String(f.photoNumber??i+1).padStart(2,'0');
       add({lat:f.lat,lng:f.lng},'Select photo '+number,number,f.id===s.selected,()=>{
         if(active===s)s.select(f.id);
       });
@@ -93,8 +93,7 @@
     s.display=async label=>{
       if(s!==active)return;
       s.mode=label;
-      const three=label==='3D',diagram=label==='Diagram';
-      if(plot){plot.hidden=!diagram;plot.open=diagram;}
+      const three=label==='3D';
       s.surface.hidden=three;
       s.earth.hidden=!three;
       s.note.hidden=three;

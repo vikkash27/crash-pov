@@ -164,7 +164,7 @@
     if (!point || paused || typeof window.renderLocationMap!=='function') return;
     const origin=point;
     try {
-      window.renderLocationMap(origin,mapped,current()?.id || '',id=>{
+      window.renderLocationMap(origin,mapped.map(f=>({...f,photoNumber:photoNum(f)})),current()?.id || '',id=>{
         if (!paused && origin===point && id!==selected && mapped.some(f=>f.id===id)) select(id);
       });
     } catch {
